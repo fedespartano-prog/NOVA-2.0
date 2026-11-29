@@ -1,6 +1,7 @@
 package com.novatwo.assistant.ai;
 
 import com.novatwo.assistant.ai.providers.GroqProvider;
+import com.novatwo.assistant.ai.providers.GrokProvider;
 
 public final class AIProviderFactory {
     private AIProviderFactory() { }
@@ -16,7 +17,10 @@ public final class AIProviderFactory {
 
         AIManager manager = new AIManager();
         String selected = preferredProvider == null ? "" : preferredProvider.trim().toUpperCase();
-        if ("GROQ".equals(selected)) {
+        if ("GROK".equals(selected)) {
+            manager.setProvider(grokKey == null || grokKey.trim().isEmpty()
+                    ? null : new GrokProvider(grokKey.trim()));
+        } else if ("GROQ".equals(selected)) {
             manager.setProvider(groqKey == null || groqKey.trim().isEmpty()
                     ? null : new GroqProvider(groqKey.trim()));
         } else {
