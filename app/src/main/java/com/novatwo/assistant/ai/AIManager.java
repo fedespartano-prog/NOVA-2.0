@@ -14,7 +14,7 @@ public class AIManager {
     public void setProvider(AIProvider provider) {
         providers.clear();
         if (provider != null) {
-            providers.put(provider.getProviderName().toUpperCase(), provider);
+            providers.put(provider.getProviderId(), provider);
         }
     }
 
@@ -23,7 +23,7 @@ public class AIManager {
         if (availableProviders != null) {
             for (AIProvider provider : availableProviders) {
                 if (provider != null && provider.getProviderName() != null) {
-                    providers.put(provider.getProviderName().toUpperCase(), provider);
+                    providers.put(provider.getProviderId(), provider);
                 }
             }
         }
