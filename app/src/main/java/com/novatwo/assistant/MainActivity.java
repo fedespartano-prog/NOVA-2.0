@@ -993,11 +993,13 @@ public class MainActivity extends FragmentActivity {
         if (message == null || message.trim().isEmpty()) {
             status.setText("SCRIVI O PRONUNCIA UN MESSAGGIO");
             setControlsEnabled(true);
+            if (continuousVoiceMode) resumeVoiceSession();
             return;
         }
         if (aiManager == null || !aiManager.isProviderAvailable()) {
             status.setText("CONFIGURA UNA CHIAVE API NELLE IMPOSTAZIONI");
             setControlsEnabled(true);
+            if (continuousVoiceMode) resumeVoiceSession();
             return;
         }
         AIProvider active = aiManager.getProvider();
@@ -1080,10 +1082,12 @@ public class MainActivity extends FragmentActivity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     String diagnostic = error == null || error.trim().isEmpty()
-                            ? "Google non ha restituito dettagli sull'errore."
+                            ? active.getProviderName() + " non ha restituito dettagli sull'errore."
                             : error.trim();
-                    addChatLine("assistant", "Richiesta Gemini non riuscita.\n" + diagnostic);
-                    status.setText("GEMINI · ERRORE DETTAGLIATO DISPONIBILE");
+                    addChatLine("assistant", "Richiesta " + active.getProviderName()
+                            + " non riuscita.\n" + diagnostic);
+                    status.setText(active.getProviderName().toUpperCase(Locale.ROOT)
+                            + " · ERRORE DETTAGLIATO DISPONIBILE");
                     Toast.makeText(MainActivity.this, diagnostic, Toast.LENGTH_LONG).show();
                     if (orbView != null) orbView.setMode(OrbView.IDLE);
                     setControlsEnabled(true);
