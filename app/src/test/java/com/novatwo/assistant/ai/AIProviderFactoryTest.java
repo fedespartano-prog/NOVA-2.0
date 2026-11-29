@@ -40,6 +40,8 @@ public class AIProviderFactoryTest {
 
         assertNull(AIProviderRouter.selectProvider("AUTO", openAi, deepSeek, gemini));
         assertNull(AIProviderRouter.selectProvider("UNKNOWN", openAi, deepSeek, gemini));
+        assertNull(AIProviderRouter.selectProvider("OPENAI", openAi, deepSeek, gemini));
+        assertNull(AIProviderRouter.selectProvider("DEEPSEEK", openAi, deepSeek, gemini));
         assertSame(gemini, AIProviderRouter.selectProvider("GEMINI", openAi, deepSeek, gemini));
     }
 
