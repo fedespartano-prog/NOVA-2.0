@@ -93,7 +93,7 @@ public class MainActivity extends FragmentActivity {
     private EditText messageInput;
     private EditText deepSeekInput;
     private EditText openAIInput;
-    private EditText grokInput;
+    private EditText groqInput;
     private EditText geminiInput;
     private Button callToggleButton;
     private Spinner providerSpinner;
@@ -335,7 +335,7 @@ public class MainActivity extends FragmentActivity {
             }
         });
 
-        TextView providerLine = label("AI · GROK PRINCIPALE", 10, MUTED, false);
+        TextView providerLine = label("AI · GROQ PRINCIPALE", 10, MUTED, false);
         providerLine.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams providerParams = wrap();
         providerParams.topMargin = dp(13);
@@ -353,7 +353,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(providerStatus, matchWidth());
 
         providerSpinner = new Spinner(this);
-        String[] providers = {"GROK · PRINCIPALE", "DEEPSEEK", "GEMINI", "OPENAI", "AUTO · MIGLIORE DISPONIBILE"};
+        String[] providers = {"GROQ · PRINCIPALE", "DEEPSEEK", "GEMINI", "OPENAI", "AUTO · MIGLIORE DISPONIBILE"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, providers);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -365,8 +365,8 @@ public class MainActivity extends FragmentActivity {
         keyStatus.setPadding(0, dp(8), 0, dp(3));
         settingsPanel.addView(keyStatus, matchWidth());
 
-        grokInput = createKeyInput("Incolla qui la chiave API Grok (xAI)");
-        settingsPanel.addView(grokInput, matchWidth());
+        groqInput = createKeyInput("Incolla qui la chiave API Groq (xAI)");
+        settingsPanel.addView(groqInput, matchWidth());
         deepSeekInput = createKeyInput("Incolla qui la chiave API DeepSeek");
         settingsPanel.addView(deepSeekInput, matchWidth());
         geminiInput = createKeyInput("Incolla qui la chiave API Gemini");
@@ -374,7 +374,7 @@ public class MainActivity extends FragmentActivity {
         openAIInput = createKeyInput("Incolla qui la chiave API OpenAI");
         settingsPanel.addView(openAIInput, matchWidth());
 
-        TextView keyHint = label("Grok è il provider iniziale. Puoi scegliere manualmente DeepSeek, Gemini o OpenAI, oppure AUTO. Le chiavi vengono cifrate sul telefono. Grok API e altri servizi possono avere costi: NOVA chiede conferma prima di ogni invio e non cambia provider da sola.", 10,
+        TextView keyHint = label("Groq è il provider iniziale. Puoi scegliere manualmente DeepSeek, Gemini o OpenAI, oppure AUTO. Le chiavi vengono cifrate sul telefono. Groq API e altri servizi possono avere costi: NOVA chiede conferma prima di ogni invio e non cambia provider da sola.", 10,
                 MUTED, false);
         settingsPanel.addView(keyHint, matchWidth());
 
@@ -598,7 +598,7 @@ public class MainActivity extends FragmentActivity {
     private void loadAIConfiguration() {
         try {
             String selected = keyStore.getSelectedProvider();
-            if (selected == null || selected.trim().isEmpty()) selected = "GROK";
+            if (selected == null || selected.trim().isEmpty()) selected = "GROQ";
             setSpinnerProvider(selected);
             rebuildAIManager();
             updateKeyStatus();
@@ -611,7 +611,7 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void updateKeyStatus() throws Exception {
-        keyStatus.setText("Grok: " + yesNo(hasKey("GROK"))
+        keyStatus.setText("Groq: " + yesNo(hasKey("GROQ"))
                 + "  ·  DeepSeek: " + yesNo(hasKey("DEEPSEEK"))
                 + "  ·  Gemini: " + yesNo(hasKey("GEMINI"))
                 + "  ·  OpenAI: " + yesNo(hasKey("OPENAI")));
@@ -626,7 +626,7 @@ public class MainActivity extends FragmentActivity {
 
     private void setSpinnerProvider(String provider) {
         if (providerSpinner == null) return;
-        String value = provider == null ? "GROK" : provider.trim().toUpperCase(Locale.ROOT);
+        String value = provider == null ? "GROQ" : provider.trim().toUpperCase(Locale.ROOT);
         int index;
         switch (value) {
             case "DEEPSEEK": index = 1; break;
@@ -639,13 +639,13 @@ public class MainActivity extends FragmentActivity {
     }
 
     private String selectedProvider() {
-        if (providerSpinner == null) return "GROK";
+        if (providerSpinner == null) return "GROQ";
         switch (providerSpinner.getSelectedItemPosition()) {
             case 1: return "DEEPSEEK";
             case 2: return "GEMINI";
             case 3: return "OPENAI";
             case 4: return "AUTO";
-            default: return "GROK";
+            default: return "GROQ";
         }
     }
 
@@ -670,13 +670,13 @@ public class MainActivity extends FragmentActivity {
 
     private void saveAIConfiguration() {
         try {
-            saveIfProvided("GROK", grokInput);
+            saveIfProvided("GROQ", groqInput);
             saveIfProvided("DEEPSEEK", deepSeekInput);
             saveIfProvided("GEMINI", geminiInput);
             saveIfProvided("OPENAI", openAIInput);
             String selected = selectedProvider();
             keyStore.setSelectedProvider(selected);
-            grokInput.setText("");
+            groqInput.setText("");
             deepSeekInput.setText("");
             geminiInput.setText("");
             openAIInput.setText("");
@@ -699,9 +699,16 @@ public class MainActivity extends FragmentActivity {
         String openAIKey = keyStore.getKey("OPENAI");
         String deepSeekKey = keyStore.getKey("DEEPSEEK");
         String geminiKey = keyStore.getKey("GEMINI");
-        String grokKey = keyStore.getKey("GROK");
+        String groqKey = keyStore.getKey("GROQ");
+        if (groqKey == null || groqKey.trim().isEmpty()) {
+            String legacyKey = keyStore.getKey("GROK");
+            if (legacyKey != null && legacyKey.trim().startsWith("gsk_")) {
+                groqKey = legacyKey;
+                keyStore.saveKey("GROQ", legacyKey);
+            }
+        }
         aiManager = AIProviderFactory.createManager(
-                selected, openAIKey, deepSeekKey, geminiKey, grokKey);
+                selected, openAIKey, deepSeekKey, geminiKey, groqKey);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
@@ -723,10 +730,10 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("OPENAI");
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
-                    keyStore.deleteKey("GROK");
-                    keyStore.setSelectedProvider("GROK");
+                    keyStore.deleteKey("GROQ");
+                    keyStore.setSelectedProvider("GROQ");
                     try {
-                        setSpinnerProvider("GROK");
+                        setSpinnerProvider("GROQ");
                         rebuildAIManager();
                         updateKeyStatus();
                         Toast.makeText(this, "Chiavi eliminate.", Toast.LENGTH_SHORT).show();
@@ -1082,7 +1089,7 @@ public class MainActivity extends FragmentActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
-                        + "ATTENZIONE: le API Grok/xAI, DeepSeek e OpenAI sono a consumo; Gemini può superare la quota gratuita se il progetto ha la fatturazione attiva. "
+                        + "ATTENZIONE: le API Groq/xAI, DeepSeek e OpenAI sono a consumo; Gemini può superare la quota gratuita se il progetto ha la fatturazione attiva. "
                         + "NOVA non può leggere il saldo o bloccare un addebito del provider. Se non vuoi rischiare costi, premi ANNULLA. "
                         + "La conferma autorizza soltanto questa richiesta; NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
