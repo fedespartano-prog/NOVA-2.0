@@ -44,8 +44,7 @@ public final class TemporaryEmailClient {
         String domain = null;
         for (int i=0; i<domains.length(); i++) {
             JSONObject item = domains.optJSONObject(i);
-            if (item != null && item.optBoolean("isActive", false)
-                    && !item.optBoolean("isPrivate", true)) {
+            if (item != null && item.optBoolean("isActive", false)) {
                 domain = item.optString("domain", "");
                 if (!domain.isEmpty()) break;
             }
