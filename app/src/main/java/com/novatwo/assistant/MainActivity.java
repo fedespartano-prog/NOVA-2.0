@@ -671,7 +671,7 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("DEEPSEEK");
                     keyStore.deleteKey("OPENAI");
                     keyStore.deleteKey("GEMINI");
-                    keyStore.deleteKey("GROK");
+                    keyStore.deleteKey("GROQ");
                     keyStore.deleteKey("GROK");
                     keyStore.setSelectedProvider("AUTO");
                     try {
