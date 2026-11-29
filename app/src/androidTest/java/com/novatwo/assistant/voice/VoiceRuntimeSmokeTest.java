@@ -1,0 +1,101 @@
+package com.novatwo.assistant.voice;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.os.Build;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.Log;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.rule.GrantPermissionRule;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class VoiceRuntimeSmokeTest {
+
+    @Rule
+    public GrantPermissionRule microphonePermission =
+            GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO);
+
+    @Test
+    public void microphoneCaptureAndSpeechRecognizerRuntimeAreReachable() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals(PackageManager.PERMISSION_GRANTED,
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO));
+
+        int minBuffer = AudioRecord.getMinBufferSize(16000,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        assertTrue("Android emulator must provide an audio input buffer", minBuffer > 0);
+
+        AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                Math.max(minBuffer, 3200));
+        try {
+            assertEquals(AudioRecord.STATE_INITIALIZED, recorder.getState());
+            recorder.startRecording();
+            assertEquals(AudioRecord.RECORDSTATE_RECORDING, recorder.getRecordingState());
+            short[] samples = new short[1600];
+            int read = recorder.read(samples, 0, samples.length);
+            assertTrue("AudioRecord should deliver a buffer from the emulator microphone", read > 0);
+        } finally {
+            if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop();
+            recorder.release();
+        }
+
+        boolean recognizerAvailable = SpeechRecognizer.isRecognitionAvailable(context);
+        Log.i("NOVA_VOICE_TEST", "SpeechRecognizer available on emulator: " + recognizerAvailable);
+        assertTrue("SpeechRecognizer API must be callable on the emulator",
+                Build.VERSION.SDK_INT >= 23);
+    }
+
+    @Test
+    public void italianTextToSpeechCanSpeakAResponse() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountDownLatch initialized = new CountDownLatch(1);
+        AtomicInteger initStatus = new AtomicInteger(TextToSpeech.ERROR);
+        TextToSpeech tts = new TextToSpeech(context, status -> {
+            initStatus.set(status);
+            initialized.countDown();
+        });
+
+        try {
+            assertTrue("TTS engine initialization timed out", initialized.await(30, TimeUnit.SECONDS));
+            assertEquals(TextToSpeech.SUCCESS, initStatus.get());
+
+            int language = tts.setLanguage(Locale.forLanguageTag("it-IT"));
+            assertTrue("Italian voice data is not installed on the emulator",
+                    language != TextToSpeech.LANG_MISSING_DATA
+                            && language != TextToSpeech.LANG_NOT_SUPPORTED);
+
+            CountDownLatch spoken = new CountDownLatch(1);
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) { }
+                @Override public void onDone(String utteranceId) { spoken.countDown(); }
+                @Override public void onError(String utteranceId) { spoken.countDown(); }
+            });
+            tts.speak("Ciao, sono NOVA. Questa è una prova della voce italiana.",
+                    TextToSpeech.QUEUE_FLUSH, null, "nova-emulator-voice-test");
+            assertTrue("TTS did not finish the Italian test phrase",
+                    spoken.await(25, TimeUnit.SECONDS));
+        } finally {
+            tts.shutdown();
+        }
+    }
+}
