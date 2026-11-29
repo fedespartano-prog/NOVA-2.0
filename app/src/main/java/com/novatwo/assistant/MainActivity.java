@@ -1224,7 +1224,7 @@ public class MainActivity extends FragmentActivity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Installa la voce italiana Paola")
-                .setMessage("Scaricherò circa 21 MB una sola volta. Dopo l'installazione la sintesi vocale funziona offline. Il download usa Internet e può consumare i tuoi giga: se preferisci, fallo sotto Wi-Fi. Non richiede abbonamenti.")
+                .setMessage("Scaricherò il modello Paola (circa 65 MB) una sola volta. Dopo l'installazione la sintesi vocale funziona offline. Il download usa Internet e può consumare i tuoi giga: se preferisci, fallo sotto Wi-Fi. Non richiede abbonamenti.")
                 .setNegativeButton("ANNULLA", null)
                 .setPositiveButton("SCARICA", (dialog, which) -> {
                     button.setEnabled(false);
