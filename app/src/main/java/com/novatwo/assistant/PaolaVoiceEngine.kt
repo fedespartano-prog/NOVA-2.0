@@ -157,12 +157,20 @@ class PaolaVoiceEngine(private val context: Context) {
                 }
 
                 val sampleRate = engine.sampleRate()
-                val minBuffer = AudioTrack.getMinBufferSize(
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_FLOAT
+                val floatMinBuffer = AudioTrack.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT
                 )
-                if (minBuffer <= 0) throw IllegalStateException("Audio non supportato")
+                val useFloatAudio = floatMinBuffer > 0
+                val audioEncoding = if (useFloatAudio) {
+                    AudioFormat.ENCODING_PCM_FLOAT
+                } else {
+                    AudioFormat.ENCODING_PCM_16BIT
+                }
+                val minBuffer = if (useFloatAudio) floatMinBuffer else AudioTrack.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+                )
+                if (minBuffer <= 0) throw IllegalStateException("Audio non supportato dal dispositivo")
+                val bytesPerSample = if (useFloatAudio) 4 else 2
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
@@ -172,12 +180,12 @@ class PaolaVoiceEngine(private val context: Context) {
                     )
                     .setAudioFormat(
                         AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                            .setEncoding(audioEncoding)
                             .setSampleRate(sampleRate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
-                    .setBufferSizeInBytes(maxOf(minBuffer, sampleRate / 2 * 4))
+                    .setBufferSizeInBytes(maxOf(minBuffer, sampleRate / 2 * bytesPerSample))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
                 if (track.state != AudioTrack.STATE_INITIALIZED) {
@@ -196,9 +204,15 @@ class PaolaVoiceEngine(private val context: Context) {
                 engine.generateWithConfigAndCallback("", config) { samples ->
                     var offset = 0
                     while (offset < samples.size && !stopRequested.get()) {
-                        val written = track.write(
-                            samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING
-                        )
+                        val remaining = samples.size - offset
+                        val written = if (useFloatAudio) {
+                            track.write(samples, offset, remaining, AudioTrack.WRITE_BLOCKING)
+                        } else {
+                            val pcm16 = ShortArray(remaining) { index ->
+                                (samples[offset + index].coerceIn(-1.0f, 1.0f) * 32767.0f).toInt().toShort()
+                            }
+                            track.write(pcm16, 0, pcm16.size, AudioTrack.WRITE_BLOCKING)
+                        }
                         if (written < 0) {
                             audioWriteFailed = true
                             return@generateWithConfigAndCallback 0
