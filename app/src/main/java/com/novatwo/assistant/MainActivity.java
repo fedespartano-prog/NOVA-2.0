@@ -93,6 +93,7 @@ public class MainActivity extends FragmentActivity {
     private EditText messageInput;
     private EditText deepSeekInput;
     private EditText openAIInput;
+    private EditText geminiInput;
     private EditText groqInput;
     private EditText grokInput;
     private Button callToggleButton;
@@ -342,7 +343,10 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(providerStatus, matchWidth());
 
         providerSpinner = new Spinner(this);
-        String[] providers = {"GROQ · UNICO PROVIDER ATTIVO"};
+        String[] providers = {
+                "GEMINI · QUOTA GRATUITA SE DISPONIBILE",
+                "GROQ · PIANO GRATUITO SE DISPONIBILE"
+        };
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, providers);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -354,10 +358,13 @@ public class MainActivity extends FragmentActivity {
         keyStatus.setPadding(0, dp(8), 0, dp(3));
         settingsPanel.addView(keyStatus, matchWidth());
 
+        geminiInput = createKeyInput("Incolla qui la chiave API Gemini");
+        settingsPanel.addView(geminiInput, matchWidth());
+
         groqInput = createKeyInput("Incolla qui la chiave API Groq");
         settingsPanel.addView(groqInput, matchWidth());
 
-        TextView keyHint = label("NOVA utilizza esclusivamente Groq in questa versione. La chiave viene salvata cifrata sul telefono. Nessun altro provider AI verrà contattato.", 10,
+        TextView keyHint = label("NOVA usa soltanto il provider selezionato e non passa ad altri servizi. DeepSeek e OpenAI API sono esclusi dalla modalità senza addebiti perché il loro utilizzo non è garantito gratuito. La quota Gemini/Groq dipende dal piano del tuo account: non collegare un progetto con fatturazione attiva.", 10,
                 MUTED, false);
         settingsPanel.addView(keyHint, matchWidth());
 
@@ -586,22 +593,25 @@ public class MainActivity extends FragmentActivity {
 
     private void loadAIConfiguration() {
         try {
-            // Modalità di prova: blocca NOVA sul solo provider Groq.
-            keyStore.setSelectedProvider("GROQ");
-            setSpinnerProvider("GROQ");
+            String saved = keyStore.getSelectedProvider();
+            if (!"GEMINI".equals(saved) && !"GROQ".equals(saved)) saved = "GEMINI";
+            setSpinnerProvider(saved);
+            keyStore.setSelectedProvider(saved);
             rebuildAIManager();
             updateKeyStatus();
         } catch (Exception e) {
             aiManager = new AIManager();
-            status.setText("CONFIGURAZIONE GROQ DA VERIFICARE");
+            status.setText("CONFIGURAZIONE AI DA VERIFICARE");
             providerStatus.setText("NOVA non riesce a leggere la configurazione AI: " + safeMessage(e));
             if (keyStatus != null) keyStatus.setText("Chiavi AI: lettura non riuscita");
         }
     }
 
     private void updateKeyStatus() throws Exception {
+        boolean gemini = hasKey("GEMINI");
         boolean groq = hasKey("GROQ");
-        keyStatus.setText("Chiave Groq: " + (groq ? "SALVATA" : "NON SALVATA"));
+        keyStatus.setText("Gemini: " + (gemini ? "SALVATA" : "NON SALVATA")
+                + "  ·  Groq: " + (groq ? "SALVATA" : "NON SALVATA"));
     }
 
     private String yesNo(boolean value) {
@@ -615,26 +625,34 @@ public class MainActivity extends FragmentActivity {
 
     private void setSpinnerProvider(String provider) {
         if (providerSpinner == null) return;
-        providerSpinner.setSelection(0);
+        providerSpinner.setSelection("GROQ".equalsIgnoreCase(provider) ? 1 : 0);
     }
 
     private String selectedProvider() {
-        return "GROQ";
+        if (providerSpinner == null || providerSpinner.getSelectedItem() == null) {
+            return keyStore == null ? "GEMINI" : keyStore.getSelectedProvider();
+        }
+        String choice = providerSpinner.getSelectedItem().toString().toUpperCase(Locale.ROOT);
+        return choice.startsWith("GROQ") ? "GROQ" : "GEMINI";
     }
 
     private void saveAIConfiguration() {
         try {
+            saveIfProvided("GEMINI", geminiInput);
             saveIfProvided("GROQ", groqInput);
-            String selected = "GROQ";
-            keyStore.setSelectedProvider(selected);
+            String selected = selectedProvider();
             String savedKey = keyStore.getKey(selected);
             if (savedKey == null || savedKey.trim().isEmpty()) {
-                throw new IllegalStateException("La chiave API " + selected + " non risulta salvata sul telefono.");
+                throw new IllegalStateException("Inserisci la chiave API " + selected
+                        + " selezionata prima di salvare.");
             }
+            keyStore.setSelectedProvider(selected);
+            geminiInput.setText("");
             groqInput.setText("");
             rebuildAIManager();
             updateKeyStatus();
-            Toast.makeText(this, "Chiave " + selected + " salvata e riletta correttamente sul telefono.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Configurazione " + selected
+                    + " salvata e riletta correttamente sul telefono.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Salvataggio AI non riuscito: " + safeMessage(e),
                     Toast.LENGTH_LONG).show();
@@ -647,11 +665,11 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void rebuildAIManager() throws Exception {
-        // In questa build di prova viene interrogato esclusivamente il provider scelto.
         String selected = selectedProvider();
-        String groqKey = "GROQ".equals(selected) ? keyStore.getKey("GROQ") : null;
+        String geminiKey = keyStore.getKey("GEMINI");
+        String groqKey = keyStore.getKey("GROQ");
         aiManager = AIProviderFactory.createManager(
-                "GROQ", null, null, null, groqKey, null);
+                selected, null, null, geminiKey, groqKey, null);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
@@ -674,9 +692,9 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
                     keyStore.deleteKey("GROK");
-                    keyStore.setSelectedProvider("AUTO");
+                    keyStore.setSelectedProvider("GEMINI");
                     try {
-                        setSpinnerProvider("AUTO");
+                        setSpinnerProvider("GEMINI");
                         rebuildAIManager();
                         updateKeyStatus();
                         Toast.makeText(this, "Chiavi eliminate.", Toast.LENGTH_SHORT).show();
@@ -983,37 +1001,28 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         AIProvider active = aiManager.getProvider();
-        String providerConsentKey = active.getProviderName().toLowerCase(Locale.ROOT);
-        String providerNameLower = active.getProviderName().toLowerCase(Locale.ROOT);
-        boolean requiresPerRequestConsent = !providerNameLower.equals("groq");
-        boolean providerAlreadyApproved = !requiresPerRequestConsent
-                && getSharedPreferences("nova_provider_consent", MODE_PRIVATE)
-                .getBoolean(providerConsentKey, false);
+        String providerConsentKey = active.getProviderId().toLowerCase(Locale.ROOT);
+        boolean providerAlreadyApproved = sessionApprovedProviders.contains(providerConsentKey);
         if (providerAlreadyApproved) {
             sendConfirmedAIMessage(message, active);
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
-                .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
-                        + (requiresPerRequestConsent
-                        ? "ATTENZIONE: questo servizio API può addebitare i token o il consumo al tuo account, in base al piano e al credito disponibili. Questa singola richiesta partirà solo dopo la tua conferma. NOVA ti chiederà conferma ogni volta."
-                        : "Confermando, NOVA ricorderà l'autorizzazione Groq. Verifica di usare il piano gratuito e non attivare crediti o pagamenti.")
-                        + " NOVA non passa automaticamente ad altri provider."
+                .setMessage("La richiesta e il contesto della conversazione verranno inviati soltanto a "
+                        + active.getProviderName() + ". Verifica prima che il progetto/account usi esclusivamente la quota gratuita "
+                        + "e che non abbia fatturazione o crediti a pagamento attivi. NOVA non può verificare il piano del tuo account; "
+                        + "non effettua fallback verso altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
-                        ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
+                        ? "\n\nATTENZIONE: stai usando i dati mobili; la richiesta consumerà traffico dati."
                         : ""))
                 .setNegativeButton("ANNULLA", (dialog, which) -> {
                     status.setText("INVIO ANNULLATO");
                     setControlsEnabled(true);
                     if (continuousVoiceMode) mainRoot.postDelayed(() -> startListening(), 500);
                 })
-                .setPositiveButton(requiresPerRequestConsent ? "AUTORIZZA SOLO QUESTA VOLTA" : "AUTORIZZA SEMPRE E INVIA", (dialog, which) -> {
-                    if (!requiresPerRequestConsent) {
-                        getSharedPreferences("nova_provider_consent", MODE_PRIVATE).edit()
-                                .putBoolean(providerConsentKey, true).apply();
-                        sessionApprovedProviders.add(providerConsentKey);
-                    }
+                .setPositiveButton("AUTORIZZA PER QUESTA SESSIONE", (dialog, which) -> {
+                    sessionApprovedProviders.add(providerConsentKey);
                     sendConfirmedAIMessage(message, active);
                 })
                 .show();
