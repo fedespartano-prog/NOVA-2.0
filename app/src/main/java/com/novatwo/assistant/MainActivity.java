@@ -93,7 +93,8 @@ public class MainActivity extends FragmentActivity {
     private EditText messageInput;
     private EditText deepSeekInput;
     private EditText openAIInput;
-    private EditText groqInput;
+    private EditText grokInput;
+    private EditText geminiInput;
     private Button callToggleButton;
     private Spinner providerSpinner;
     private Button listenButton;
@@ -101,6 +102,8 @@ public class MainActivity extends FragmentActivity {
     private LinearLayout settingsPanel;
     private LinearLayout chatHistory;
     private boolean ttsReady;
+    private boolean ttsInitializationComplete;
+    private String pendingSpeechText;
     private boolean requestInProgress;
     private boolean recognitionActive = false;
     private volatile boolean bargeInActive = false;
@@ -128,6 +131,7 @@ public class MainActivity extends FragmentActivity {
 
         createInterface();
         loadAIConfiguration();
+        wireProviderSelection();
         restoreConversation();
         initializeTextToSpeech();
         registerVoiceReceiver();
@@ -332,7 +336,7 @@ public class MainActivity extends FragmentActivity {
             }
         });
 
-        TextView providerLine = label("AI · GROQ", 10, MUTED, false);
+        TextView providerLine = label("AI · GROK PRINCIPALE", 10, MUTED, false);
         providerLine.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams providerParams = wrap();
         providerParams.topMargin = dp(13);
@@ -350,7 +354,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(providerStatus, matchWidth());
 
         providerSpinner = new Spinner(this);
-        String[] providers = {"GROQ · UNICO PROVIDER ATTIVO"};
+        String[] providers = {"GROK · PRINCIPALE", "DEEPSEEK", "GEMINI", "OPENAI", "AUTO · MIGLIORE DISPONIBILE"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, providers);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -362,10 +366,16 @@ public class MainActivity extends FragmentActivity {
         keyStatus.setPadding(0, dp(8), 0, dp(3));
         settingsPanel.addView(keyStatus, matchWidth());
 
-        groqInput = createKeyInput("Incolla qui la chiave API Groq");
-        settingsPanel.addView(groqInput, matchWidth());
+        grokInput = createKeyInput("Incolla qui la chiave API Grok (xAI)");
+        settingsPanel.addView(grokInput, matchWidth());
+        deepSeekInput = createKeyInput("Incolla qui la chiave API DeepSeek");
+        settingsPanel.addView(deepSeekInput, matchWidth());
+        geminiInput = createKeyInput("Incolla qui la chiave API Gemini");
+        settingsPanel.addView(geminiInput, matchWidth());
+        openAIInput = createKeyInput("Incolla qui la chiave API OpenAI");
+        settingsPanel.addView(openAIInput, matchWidth());
 
-        TextView keyHint = label("NOVA utilizza esclusivamente Groq in questa versione. La chiave viene salvata cifrata sul telefono. Nessun altro provider AI verrà contattato.", 10,
+        TextView keyHint = label("Grok è il provider iniziale. Puoi scegliere manualmente DeepSeek, Gemini o OpenAI, oppure AUTO. Le chiavi vengono cifrate sul telefono. Grok API e altri servizi possono avere costi: NOVA chiede conferma prima di ogni invio e non cambia provider da sola.", 10,
                 MUTED, false);
         settingsPanel.addView(keyHint, matchWidth());
 
@@ -413,6 +423,12 @@ public class MainActivity extends FragmentActivity {
         styleButton(installPaolaButton, false);
         settingsPanel.addView(installPaolaButton, fullButtonParams());
         installPaolaButton.setOnClickListener(v -> installPaolaVoice(installPaolaButton));
+
+        Button systemVoiceButton = new Button(this);
+        systemVoiceButton.setText("CONFIGURA VOCE ANDROID");
+        styleButton(systemVoiceButton, false);
+        settingsPanel.addView(systemVoiceButton, fullButtonParams());
+        systemVoiceButton.setOnClickListener(v -> openSystemVoiceInstaller());
 
         Button testPaolaButton = new Button(this);
         testPaolaButton.setText("PROVA VOCE PAOLA");
@@ -594,27 +610,27 @@ public class MainActivity extends FragmentActivity {
 
     private void loadAIConfiguration() {
         try {
-            // Modalità di prova: blocca NOVA sul solo provider Groq.
-            keyStore.setSelectedProvider("GROQ");
-            setSpinnerProvider("GROQ");
+            String selected = keyStore.getSelectedProvider();
+            if (selected == null || selected.trim().isEmpty()) selected = "GROK";
+            setSpinnerProvider(selected);
             rebuildAIManager();
             updateKeyStatus();
         } catch (Exception e) {
             aiManager = new AIManager();
-            status.setText("CONFIGURAZIONE GROQ DA VERIFICARE");
+            status.setText("CONFIGURAZIONE AI DA VERIFICARE");
             providerStatus.setText("NOVA non riesce a leggere la configurazione AI: " + safeMessage(e));
             if (keyStatus != null) keyStatus.setText("Chiavi AI: lettura non riuscita");
         }
     }
 
     private void updateKeyStatus() throws Exception {
-        boolean groq = hasKey("GROQ");
-        keyStatus.setText("Chiave Groq: " + (groq ? "SALVATA" : "NON SALVATA"));
+        keyStatus.setText("Grok: " + yesNo(hasKey("GROK"))
+                + "  ·  DeepSeek: " + yesNo(hasKey("DEEPSEEK"))
+                + "  ·  Gemini: " + yesNo(hasKey("GEMINI"))
+                + "  ·  OpenAI: " + yesNo(hasKey("OPENAI")));
     }
 
-    private String yesNo(boolean value) {
-        return value ? "✓" : "—";
-    }
+    private String yesNo(boolean value) { return value ? "SALVATA" : "—"; }
 
     private boolean hasKey(String provider) throws Exception {
         String key = keyStore.getKey(provider);
@@ -623,26 +639,63 @@ public class MainActivity extends FragmentActivity {
 
     private void setSpinnerProvider(String provider) {
         if (providerSpinner == null) return;
-        providerSpinner.setSelection(0);
+        String value = provider == null ? "GROK" : provider.trim().toUpperCase(Locale.ROOT);
+        int index;
+        switch (value) {
+            case "DEEPSEEK": index = 1; break;
+            case "GEMINI": index = 2; break;
+            case "OPENAI": index = 3; break;
+            case "AUTO": index = 4; break;
+            default: index = 0;
+        }
+        providerSpinner.setSelection(index);
     }
 
     private String selectedProvider() {
-        return "GROQ";
+        if (providerSpinner == null) return "GROK";
+        switch (providerSpinner.getSelectedItemPosition()) {
+            case 1: return "DEEPSEEK";
+            case 2: return "GEMINI";
+            case 3: return "OPENAI";
+            case 4: return "AUTO";
+            default: return "GROK";
+        }
+    }
+
+    private void wireProviderSelection() {
+        if (providerSpinner == null) return;
+        providerSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                                  int position, long id) {
+                String selected = selectedProvider();
+                keyStore.setSelectedProvider(selected);
+                try {
+                    rebuildAIManager();
+                    updateKeyStatus();
+                } catch (Exception e) {
+                    status.setText("ERRORE CONFIGURAZIONE AI");
+                    providerStatus.setText(safeMessage(e));
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
     }
 
     private void saveAIConfiguration() {
         try {
-            saveIfProvided("GROQ", groqInput);
-            String selected = "GROQ";
+            saveIfProvided("GROK", grokInput);
+            saveIfProvided("DEEPSEEK", deepSeekInput);
+            saveIfProvided("GEMINI", geminiInput);
+            saveIfProvided("OPENAI", openAIInput);
+            String selected = selectedProvider();
             keyStore.setSelectedProvider(selected);
-            String savedKey = keyStore.getKey(selected);
-            if (savedKey == null || savedKey.trim().isEmpty()) {
-                throw new IllegalStateException("La chiave API " + selected + " non risulta salvata sul telefono.");
-            }
-            groqInput.setText("");
+            grokInput.setText("");
+            deepSeekInput.setText("");
+            geminiInput.setText("");
+            openAIInput.setText("");
             rebuildAIManager();
             updateKeyStatus();
-            Toast.makeText(this, "Chiave " + selected + " salvata e riletta correttamente sul telefono.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Configurazione AI salvata e chiavi rilette dal telefono.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Salvataggio AI non riuscito: " + safeMessage(e),
                     Toast.LENGTH_LONG).show();
@@ -655,11 +708,13 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void rebuildAIManager() throws Exception {
-        // In questa build di prova viene interrogato esclusivamente il provider scelto.
         String selected = selectedProvider();
-        String groqKey = "GROQ".equals(selected) ? keyStore.getKey("GROQ") : null;
+        String openAIKey = keyStore.getKey("OPENAI");
+        String deepSeekKey = keyStore.getKey("DEEPSEEK");
+        String geminiKey = keyStore.getKey("GEMINI");
+        String grokKey = keyStore.getKey("GROK");
         aiManager = AIProviderFactory.createManager(
-                "GROQ", null, null, null, groqKey, null);
+                selected, openAIKey, deepSeekKey, geminiKey, grokKey);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
@@ -667,7 +722,7 @@ public class MainActivity extends FragmentActivity {
         } else {
             status.setText("PRONTA · " + provider.getProviderName().toUpperCase(Locale.ROOT));
             providerStatus.setText("Provider attivo: " + provider.getProviderName()
-                    + "  ·  modalità " + selected);
+                    + " · modalità " + selected);
         }
     }
 
@@ -682,9 +737,9 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
                     keyStore.deleteKey("GROK");
-                    keyStore.setSelectedProvider("AUTO");
+                    keyStore.setSelectedProvider("GROK");
                     try {
-                        setSpinnerProvider("AUTO");
+                        setSpinnerProvider("GROK");
                         rebuildAIManager();
                         updateKeyStatus();
                         Toast.makeText(this, "Chiavi eliminate.", Toast.LENGTH_SHORT).show();
@@ -756,22 +811,37 @@ public class MainActivity extends FragmentActivity {
 
     private void initializeTextToSpeech() {
         textToSpeech = new TextToSpeech(this, result -> {
+            ttsInitializationComplete = true;
             if (result == TextToSpeech.SUCCESS && textToSpeech != null) {
-                int language = textToSpeech.setLanguage(Locale.forLanguageTag("it-IT"));
-                ttsReady = language != TextToSpeech.LANG_MISSING_DATA
-                        && language != TextToSpeech.LANG_NOT_SUPPORTED;
-                if (ttsReady) {
-                    textToSpeech.setSpeechRate(0.94f);
-                    textToSpeech.setPitch(1.02f);
-                    if (android.os.Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
-                        android.speech.tts.Voice bestItalian = null;
-                        for (android.speech.tts.Voice voice : textToSpeech.getVoices()) {
-                            if (voice == null || !voice.getLocale().getLanguage().equals("it")) continue;
-                            if (voice.isNetworkConnectionRequired()) continue;
-                            if (bestItalian == null || voice.getQuality() > bestItalian.getQuality()) bestItalian = voice;
+                try {
+                    textToSpeech.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build());
+                    int language = textToSpeech.setLanguage(Locale.forLanguageTag("it-IT"));
+                    ttsReady = language != TextToSpeech.LANG_MISSING_DATA
+                            && language != TextToSpeech.LANG_NOT_SUPPORTED;
+                    if (ttsReady) {
+                        textToSpeech.setSpeechRate(0.94f);
+                        textToSpeech.setPitch(1.02f);
+                        if (android.os.Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
+                            android.speech.tts.Voice bestItalian = null;
+                            for (android.speech.tts.Voice voice : textToSpeech.getVoices()) {
+                                if (voice == null || !voice.getLocale().getLanguage().equals("it")) continue;
+                                if (voice.isNetworkConnectionRequired()) continue;
+                                if (bestItalian == null || voice.getQuality() > bestItalian.getQuality()) bestItalian = voice;
+                            }
+                            if (bestItalian != null) {
+                                textToSpeech.setVoice(bestItalian);
+                            } else {
+                                ttsReady = false;
+                            }
+                        } else {
+                            ttsReady = false;
                         }
-                        if (bestItalian != null) textToSpeech.setVoice(bestItalian);
                     }
+                } catch (Exception voiceError) {
+                    ttsReady = false;
                 }
                 textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {
@@ -791,12 +861,38 @@ public class MainActivity extends FragmentActivity {
                         stopBargeInMonitor();
                         runOnUiThread(() -> {
                             if (orbView != null) orbView.setMode(OrbView.IDLE);
+                            status.setText("ERRORE RIPRODUZIONE VOCALE");
                             if (continuousVoiceMode && !requestInProgress && !recognitionActive) startListening();
                         });
                     }
                 });
+                if (ttsReady && pendingSpeechText != null && !pendingSpeechText.trim().isEmpty()) {
+                    String queued = pendingSpeechText;
+                    pendingSpeechText = null;
+                    if (orbView != null) orbView.setMode(OrbView.SPEAKING);
+                    textToSpeech.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "nova_response_pending");
+                } else if (!ttsReady && pendingSpeechText != null) {
+                    Toast.makeText(this, "La voce italiana Android non è installata. Installa Paola o configura i dati vocali Android.", Toast.LENGTH_LONG).show();
+                }
+            } else {
+                ttsReady = false;
+                if (pendingSpeechText != null) {
+                    Toast.makeText(this, "Sintesi vocale Android non disponibile. Installa la voce Paola o i dati vocali italiani.", Toast.LENGTH_LONG).show();
+                }
             }
         });
+    }
+
+    private void openSystemVoiceInstaller() {
+        try {
+            startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+            } catch (Exception ignored) {
+                Toast.makeText(this, "Apri le impostazioni Android e cerca Sintesi vocale.", Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void registerVoiceReceiver() {
@@ -995,9 +1091,9 @@ public class MainActivity extends FragmentActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
-                        + "L'API può applicare limiti o costi in base al tuo account e al piano. NOVA non può verificare se il tuo account sia gratuito. "
-                        + "Controlla le condizioni del provider prima di procedere: la conferma autorizza soltanto questa richiesta e non garantisce l'assenza di addebiti. "
-                        + "NOVA non passa automaticamente ad altri provider."
+                        + "ATTENZIONE: le API Grok/xAI, DeepSeek e OpenAI sono a consumo; Gemini può superare la quota gratuita se il progetto ha la fatturazione attiva. "
+                        + "NOVA non può leggere il saldo o bloccare un addebito del provider. Se non vuoi rischiare costi, premi ANNULLA. "
+                        + "La conferma autorizza soltanto questa richiesta; NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
                         ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
                         : ""))
@@ -1064,10 +1160,10 @@ public class MainActivity extends FragmentActivity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     String diagnostic = error == null || error.trim().isEmpty()
-                            ? "Google non ha restituito dettagli sull'errore."
+                            ? "Il provider non ha restituito dettagli sull'errore."
                             : error.trim();
-                    addChatLine("assistant", "Richiesta Gemini non riuscita.\n" + diagnostic);
-                    status.setText("GEMINI · ERRORE DETTAGLIATO DISPONIBILE");
+                    addChatLine("assistant", "Richiesta a " + active.getProviderName() + " non riuscita.\n" + diagnostic);
+                    status.setText("ERRORE PROVIDER · DETTAGLIO DISPONIBILE");
                     Toast.makeText(MainActivity.this, diagnostic, Toast.LENGTH_LONG).show();
                     if (orbView != null) orbView.setMode(OrbView.IDLE);
                     setControlsEnabled(true);
@@ -1370,8 +1466,13 @@ public class MainActivity extends FragmentActivity {
                         Toast.makeText(MainActivity.this, "Voce Paola non disponibile: " + message, Toast.LENGTH_LONG).show();
                         if (ttsReady && textToSpeech != null) {
                             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response_fallback");
-                        } else if (continuousVoiceMode && !requestInProgress) {
-                            resumeVoiceSession();
+                        } else if (ttsInitializationComplete) {
+                            pendingSpeechText = null;
+                            status.setText("VOCE ITALIANA NON DISPONIBILE · INSTALLA PAOLA");
+                            Toast.makeText(MainActivity.this, "Anche la voce di riserva non è pronta. Installa Paola o configura i dati vocali italiani di Android.", Toast.LENGTH_LONG).show();
+                        } else {
+                            pendingSpeechText = spokenText;
+                            status.setText("PREPARO LA VOCE DI RISERVA...");
                         }
                     });
                 }
@@ -1382,8 +1483,15 @@ public class MainActivity extends FragmentActivity {
             if (orbView != null) orbView.setMode(OrbView.SPEAKING);
             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response");
         } else {
-            if (orbView != null) orbView.setMode(continuousVoiceMode ? OrbView.LISTENING : OrbView.IDLE);
-            if (continuousVoiceMode && !requestInProgress) resumeVoiceSession();
+            if (ttsInitializationComplete) {
+                pendingSpeechText = null;
+                status.setText("VOCE ITALIANA NON DISPONIBILE · INSTALLA PAOLA");
+                Toast.makeText(this, "Nessuna voce italiana pronta. Apri le impostazioni NOVA e installa Paola (circa 67 MB) oppure configura i dati vocali Android.", Toast.LENGTH_LONG).show();
+            } else {
+                pendingSpeechText = spokenText;
+                status.setText("PREPARO LA VOCE ITALIANA...");
+            }
+            if (orbView != null) orbView.setMode(OrbView.IDLE);
         }
     }
 

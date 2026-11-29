@@ -20,7 +20,7 @@ public final class APIKeyStore {
     private static final String PREFS = "nova_secure_settings";
     private static final String ALIAS = "NOVA_API_KEYS_AES";
     private static final String SELECTED = "selected_provider";
-    private static final String DEFAULT_PROVIDER = "AUTO";
+    private static final String DEFAULT_PROVIDER = "GROK";
 
     private final SharedPreferences preferences;
 

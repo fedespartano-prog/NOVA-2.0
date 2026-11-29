@@ -38,10 +38,13 @@ class PaolaVoiceEngine(private val context: Context) {
     @Volatile private var phonemizerReady = false
 
     fun isInstalled(): Boolean {
-        return modelDirectory.listFiles()?.any { it.extension == "onnx" } == true &&
-            File(modelDirectory, "tokens.txt").isFile &&
-            File(modelDirectory, "espeak-ng-data").isDirectory &&
-            File(modelDirectory, "espeak-ng-data/it_dict").isFile
+        val model = modelDirectory.listFiles()?.firstOrNull {
+            it.isFile && it.extension == "onnx" && it.length() > 1024L
+        }
+        val tokens = File(modelDirectory, "tokens.txt")
+        // Current Piper phonemizer bundles its own eSpeak data; sherpa-onnx
+        // receives phonemeCodepoints, so the model's legacy dataDir is optional.
+        return model != null && tokens.isFile && tokens.length() > 0L
     }
 
     fun install(onProgress: (Int) -> Unit, onComplete: (Boolean, String) -> Unit) {
@@ -49,6 +52,7 @@ class PaolaVoiceEngine(private val context: Context) {
             var connection: HttpURLConnection? = null
             val archive = File(context.cacheDir, "paola-voice.tar.bz2")
             try {
+                modelDirectory.deleteRecursively()
                 modelDirectory.mkdirs()
                 connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
@@ -110,9 +114,9 @@ class PaolaVoiceEngine(private val context: Context) {
                         }
                     }
                 }
-                if (!foundModel || !foundTokens) {
+                if (!foundModel || !foundTokens || !isInstalled()) {
                     modelDirectory.deleteRecursively()
-                    throw IllegalStateException("Il pacchetto della voce non contiene i file necessari")
+                    throw IllegalStateException("Il pacchetto della voce non contiene un modello ONNX e i tokens validi")
                 }
                 archive.delete()
                 onProgress(100)
@@ -153,12 +157,20 @@ class PaolaVoiceEngine(private val context: Context) {
                 }
 
                 val sampleRate = engine.sampleRate()
-                val minBuffer = AudioTrack.getMinBufferSize(
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_FLOAT
+                val floatMinBuffer = AudioTrack.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT
                 )
-                if (minBuffer <= 0) throw IllegalStateException("Audio non supportato")
+                val useFloatAudio = floatMinBuffer > 0
+                val audioEncoding = if (useFloatAudio) {
+                    AudioFormat.ENCODING_PCM_FLOAT
+                } else {
+                    AudioFormat.ENCODING_PCM_16BIT
+                }
+                val minBuffer = if (useFloatAudio) floatMinBuffer else AudioTrack.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+                )
+                if (minBuffer <= 0) throw IllegalStateException("Audio non supportato dal dispositivo")
+                val bytesPerSample = if (useFloatAudio) 4 else 2
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
@@ -168,12 +180,12 @@ class PaolaVoiceEngine(private val context: Context) {
                     )
                     .setAudioFormat(
                         AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                            .setEncoding(audioEncoding)
                             .setSampleRate(sampleRate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
-                    .setBufferSizeInBytes(maxOf(minBuffer, sampleRate / 2 * 4))
+                    .setBufferSizeInBytes(maxOf(minBuffer, sampleRate / 2 * bytesPerSample))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
                 if (track.state != AudioTrack.STATE_INITIALIZED) {
@@ -181,23 +193,43 @@ class PaolaVoiceEngine(private val context: Context) {
                     throw IllegalStateException("AudioTrack non inizializzato sul dispositivo")
                 }
                 audioTrack = track
-                track.play()
-                onStarted()
 
                 val config = GenerationConfig(
                     sid = 0,
                     speed = 1.0f,
                     phonemeCodepoints = phonemeCodepoints
                 )
+                var playbackStarted = false
+                var audioWriteFailed = false
                 engine.generateWithConfigAndCallback("", config) { samples ->
-                    if (stopRequested.get()) {
-                        0
-                    } else {
-                        val written = track.write(
-                            samples, 0, samples.size, AudioTrack.WRITE_BLOCKING
-                        )
-                        if (written < 0) 0 else 1
+                    var offset = 0
+                    while (offset < samples.size && !stopRequested.get()) {
+                        val remaining = samples.size - offset
+                        val written = if (useFloatAudio) {
+                            track.write(samples, offset, remaining, AudioTrack.WRITE_BLOCKING)
+                        } else {
+                            val pcm16 = ShortArray(remaining) { index ->
+                                (samples[offset + index].coerceIn(-1.0f, 1.0f) * 32767.0f).toInt().toShort()
+                            }
+                            track.write(pcm16, 0, pcm16.size, AudioTrack.WRITE_BLOCKING)
+                        }
+                        if (written < 0) {
+                            audioWriteFailed = true
+                            return@generateWithConfigAndCallback 0
+                        }
+                        if (written == 0) continue
+                        offset += written
+                        if (!playbackStarted) {
+                            track.play()
+                            playbackStarted = true
+                            onStarted()
+                        }
                     }
+                    if (stopRequested.get()) 0 else 1
+                }
+                if (audioWriteFailed) throw IllegalStateException("Errore durante la scrittura dell'audio.")
+                if (!playbackStarted && !stopRequested.get()) {
+                    throw IllegalStateException("La voce non ha generato audio riproducibile.")
                 }
                 try { track.pause() } catch (_: Exception) {}
                 try { track.flush() } catch (_: Exception) {}
@@ -239,9 +271,9 @@ class PaolaVoiceEngine(private val context: Context) {
             val config = getOfflineTtsConfig(
                 modelDir = modelDirectory.absolutePath,
                 modelName = modelFile.name,
-                dataDir = File(modelDirectory, "espeak-ng-data").absolutePath,
                 numThreads = 1
             )
+            config.maxNumSentences = 8
             return OfflineTts(assetManager = null, config = config).also { tts = it }
         }
     }
