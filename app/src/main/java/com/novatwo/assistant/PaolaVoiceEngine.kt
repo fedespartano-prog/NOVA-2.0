@@ -185,25 +185,37 @@ class PaolaVoiceEngine(private val context: Context) {
                     throw IllegalStateException("AudioTrack non inizializzato sul dispositivo")
                 }
                 audioTrack = track
-                track.play()
-                onStarted()
 
                 val config = GenerationConfig(
                     sid = 0,
                     speed = 1.0f,
                     phonemeCodepoints = phonemeCodepoints
                 )
+                var playbackStarted = false
+                var audioWriteFailed = false
                 engine.generateWithConfigAndCallback("", config) { samples ->
                     var offset = 0
                     while (offset < samples.size && !stopRequested.get()) {
                         val written = track.write(
                             samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING
                         )
-                        if (written < 0) return@generateWithConfigAndCallback 0
+                        if (written < 0) {
+                            audioWriteFailed = true
+                            return@generateWithConfigAndCallback 0
+                        }
                         if (written == 0) continue
                         offset += written
+                        if (!playbackStarted) {
+                            track.play()
+                            playbackStarted = true
+                            onStarted()
+                        }
                     }
                     if (stopRequested.get()) 0 else 1
+                }
+                if (audioWriteFailed) throw IllegalStateException("Errore durante la scrittura dell'audio.")
+                if (!playbackStarted && !stopRequested.get()) {
+                    throw IllegalStateException("La voce non ha generato audio riproducibile.")
                 }
                 try { track.pause() } catch (_: Exception) {}
                 try { track.flush() } catch (_: Exception) {}
