@@ -6,8 +6,8 @@ Assistente personale Android nativa.
 - Applicazione principale: `com.novatwo.assistant`
 - Android minimo: API 23
 - Build: Android Gradle Plugin 8.7.3, Gradle 8.9, Java 17, Kotlin 2.0.21
-- Provider AI iniziale: Grok (xAI). NOVA chiede conferma separata prima di ogni richiesta Grok e non esegue fallback automatici.
-- Attenzione: Grok API è a consumo e non è inclusa nel piano gratuito dell'app Grok. Prima di usarla, verifica i limiti di spesa nel pannello xAI; non inserire crediti né attivare fatturazione se non vuoi costi.
+- Provider AI iniziale: Groq. NOVA chiede conferma prima di inviare richieste API e non esegue fallback automatici.
+- Attenzione: verifica sempre i limiti e le condizioni del piano API Groq prima dell'uso; non attivare crediti o pagamenti se non vuoi costi.
 - Chiavi API e memoria conversazioni/note sono conservate localmente e cifrate con Android Keystore.
 - Voce italiana Paola: download opzionale di circa 21 MB, poi sintesi offline sul dispositivo.
 - Il runtime vocale nativo ARM64 viene scaricato dal workflow durante la build e non è committato nel repository.
