@@ -1162,7 +1162,7 @@ public class MainActivity extends FragmentActivity {
                     String diagnostic = error == null || error.trim().isEmpty()
                             ? "Il provider non ha restituito dettagli sull'errore."
                             : error.trim();
-                    addChatLine("assistant", "Richiesta a " + activeProviderName() + " non riuscita.\n" + diagnostic);
+                    addChatLine("assistant", "Richiesta a " + active.getProviderName() + " non riuscita.\n" + diagnostic);
                     status.setText("ERRORE PROVIDER · DETTAGLIO DISPONIBILE");
                     Toast.makeText(MainActivity.this, diagnostic, Toast.LENGTH_LONG).show();
                     if (orbView != null) orbView.setMode(OrbView.IDLE);
