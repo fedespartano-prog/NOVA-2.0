@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.core.app.ActivityScenario;
 
 import com.novatwo.assistant.MainActivity;
+import com.novatwo.assistant.PaolaVoiceBridge;
 
 import com.google.android.gms.auth.api.identity.Identity;
 import com.novatwo.assistant.integrations.GoogleServicesActivity;
@@ -31,6 +32,8 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 
@@ -77,6 +80,46 @@ public class VoiceRuntimeSmokeTest {
         Log.i("NOVA_VOICE_TEST", "SpeechRecognizer available on emulator: " + recognizerAvailable);
         assertTrue("Google Play emulator must expose an Android speech recognition service",
                 recognizerAvailable);
+    }
+
+    @Test
+    public void offlinePaolaVoiceCanInstallAndSynthesize() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        PaolaVoiceBridge voice = new PaolaVoiceBridge(context);
+        AtomicBoolean installed = new AtomicBoolean(voice.isInstalled());
+        AtomicReference<String> installError = new AtomicReference<>();
+        try {
+            if (!installed.get()) {
+                CountDownLatch installFinished = new CountDownLatch(1);
+                voice.install(new PaolaVoiceBridge.InstallListener() {
+                    @Override public void onProgress(int percent) { }
+                    @Override public void onComplete(boolean success, String message) {
+                        installed.set(success);
+                        if (!success) installError.set(message);
+                        installFinished.countDown();
+                    }
+                });
+                assertTrue("Paola model download/install timed out: " + installError.get(),
+                        installFinished.await(240, TimeUnit.SECONDS));
+            }
+            assertTrue("Paola offline model did not install: " + installError.get(), installed.get());
+
+            CountDownLatch speechFinished = new CountDownLatch(1);
+            AtomicReference<String> speechError = new AtomicReference<>();
+            voice.speak("Ciao, sono NOVA. Questa è la prova della voce italiana Paola.",
+                    new PaolaVoiceBridge.SpeechListener() {
+                        @Override public void onStarted() { }
+                        @Override public void onFinished() { speechFinished.countDown(); }
+                        @Override public void onError(String message) {
+                            speechError.set(message);
+                            speechFinished.countDown();
+                        }
+                    });
+            assertTrue("Paola synthesis timed out", speechFinished.await(90, TimeUnit.SECONDS));
+            assertNull("Paola synthesis failed: " + speechError.get(), speechError.get());
+        } finally {
+            voice.release();
+        }
     }
 
     @Test
