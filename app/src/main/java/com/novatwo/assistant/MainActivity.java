@@ -729,8 +729,7 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
                     keyStore.deleteKey("GROK");
-                    keyStore.deleteKey("GROK");
-                    keyStore.setSelectedProvider("AUTO");
+                    keyStore.setSelectedProvider("GROK");
                     try {
                         setSpinnerProvider("AUTO");
                         rebuildAIManager();
@@ -1078,11 +1077,6 @@ public class MainActivity extends FragmentActivity {
         }
         context.append("Richiesta attuale dell'utente: ").append(currentMessage);
         return context.toString();
-    }
-
-    private String activeProviderName() {
-        AIProvider current = aiManager == null ? null : aiManager.getProvider();
-        return current == null ? "provider AI" : current.getProviderName();
     }
 
     private void sendConfirmedAIMessage(String message, AIProvider active) {
