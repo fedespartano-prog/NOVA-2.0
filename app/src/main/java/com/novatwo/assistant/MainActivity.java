@@ -1460,6 +1460,10 @@ public class MainActivity extends FragmentActivity {
                         Toast.makeText(MainActivity.this, "Voce Paola non disponibile: " + message, Toast.LENGTH_LONG).show();
                         if (ttsReady && textToSpeech != null) {
                             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response_fallback");
+                        } else if (ttsInitializationComplete) {
+                            pendingSpeechText = null;
+                            status.setText("VOCE ITALIANA NON DISPONIBILE · INSTALLA PAOLA");
+                            Toast.makeText(MainActivity.this, "Anche la voce di riserva non è pronta. Installa Paola o configura i dati vocali italiani di Android.", Toast.LENGTH_LONG).show();
                         } else {
                             pendingSpeechText = spokenText;
                             status.setText("PREPARO LA VOCE DI RISERVA...");
