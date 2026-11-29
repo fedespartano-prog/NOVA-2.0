@@ -20,6 +20,11 @@ public class APIKeyStoreInstrumentedTest {
         String fakeKey = "NOVA-TEST-KEY-NOT-REAL-2026";
         try {
             store.saveKey("GEMINI", fakeKey);
+            String storedValue = context.getSharedPreferences(
+                    "nova_secure_settings", Context.MODE_PRIVATE)
+                    .getString("api_key_GEMINI", null);
+            assertNotNull(storedValue);
+            assertFalse("API key must not be stored in plaintext", storedValue.contains(fakeKey));
             assertEquals(fakeKey, store.getKey("GEMINI"));
             store.setSelectedProvider("AUTO");
             assertEquals("AUTO", store.getSelectedProvider());
