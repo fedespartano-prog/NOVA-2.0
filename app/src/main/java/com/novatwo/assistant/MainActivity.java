@@ -344,7 +344,7 @@ public class MainActivity extends FragmentActivity {
 
         providerSpinner = new Spinner(this);
         String[] providers = {
-                "AUTO · GEMINI, POI GROQ (SOLO QUOTE GRATUITE)",
+                "AUTO · GEMINI; GROQ SOLO SE GEMINI NON CONFIGURATO",
                 "GEMINI · QUOTA GRATUITA SE DISPONIBILE",
                 "GROQ · PIANO GRATUITO SE DISPONIBILE"
         };
