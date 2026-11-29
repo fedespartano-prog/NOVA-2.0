@@ -1083,9 +1083,9 @@ public class MainActivity extends FragmentActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
-                        + "L'API può applicare limiti o costi in base al tuo account e al piano. NOVA non può verificare se il tuo account sia gratuito. "
-                        + "Controlla le condizioni del provider prima di procedere: la conferma autorizza soltanto questa richiesta e non garantisce l'assenza di addebiti. "
-                        + "NOVA non passa automaticamente ad altri provider."
+                        + "ATTENZIONE: le API Grok/xAI, DeepSeek e OpenAI sono a consumo; Gemini può superare la quota gratuita se il progetto ha la fatturazione attiva. "
+                        + "NOVA non può leggere il saldo o bloccare un addebito del provider. Se non vuoi rischiare costi, premi ANNULLA. "
+                        + "La conferma autorizza soltanto questa richiesta; NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
                         ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
                         : ""))
