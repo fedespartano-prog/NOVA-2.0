@@ -101,7 +101,7 @@ public final class TemporaryEmailClient {
             connection.setRequestMethod(method);
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(20000);
-            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Accept", "application/ld+json");
             if (token != null && !token.isEmpty())
                 connection.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
