@@ -714,7 +714,7 @@ public class MainActivity extends FragmentActivity {
         String geminiKey = keyStore.getKey("GEMINI");
         String grokKey = keyStore.getKey("GROK");
         aiManager = AIProviderFactory.createManager(
-                selected, openAIKey, deepSeekKey, geminiKey, null, grokKey);
+                selected, openAIKey, deepSeekKey, geminiKey, grokKey);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
