@@ -242,12 +242,12 @@ public class MainActivity extends FragmentActivity {
         chatModeTag = localTag;
         chatHeader.addView(localTag);
         anonymousModeButton = new Button(this);
-        anonymousModeButton.setText("●");
+        anonymousModeButton.setText("⚙");
         anonymousModeButton.setAllCaps(false);
-        anonymousModeButton.setTextSize(12);
+        anonymousModeButton.setTextSize(10);
         anonymousModeButton.setTextColor(Color.rgb(150, 165, 180));
-        anonymousModeButton.setContentDescription("Attiva conversazione anonima non salvata");
-        chatHeader.addView(anonymousModeButton, new LinearLayout.LayoutParams(dp(54), dp(34)));
+        anonymousModeButton.setContentDescription("Apri modalità di conversazione anonima");
+        chatHeader.addView(anonymousModeButton, new LinearLayout.LayoutParams(dp(34), dp(30)));
         anonymousModeButton.setOnClickListener(v -> toggleAnonymousConversation());
         chatCard.addView(chatHeader);
 
@@ -752,12 +752,12 @@ public class MainActivity extends FragmentActivity {
             anonymousMessages = new JSONArray();
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             chatHistory.removeAllViews();
-            addChatLine("assistant", "Conversazione anonima attiva. I messaggi restano solo in memoria temporanea e non vengono salvati nella cronologia.");
-            if (chatModeTag != null) chatModeTag.setText("ANONIMA · NON SALVATA");
+            addChatLine("assistant", "Modalità anonima attiva: questa chat non viene salvata nella cronologia di NOVA. Se invii messaggi a un servizio AI esterno, il trattamento dipende anche dalle sue condizioni e impostazioni.");
+            if (chatModeTag != null) { chatModeTag.setText("SIAMO SOLI"); chatModeTag.setTextSize(8); }
             if (anonymousModeButton != null) {
-                anonymousModeButton.setText("● ON");
+                anonymousModeButton.setText("⚙");
                 anonymousModeButton.setTextColor(Color.rgb(0, 220, 180));
-                anonymousModeButton.setContentDescription("Chiudi conversazione anonima");
+                anonymousModeButton.setContentDescription("Chiudi modalità di conversazione anonima");
             }
         } else {
             closeAnonymousConversation();
@@ -773,9 +773,9 @@ public class MainActivity extends FragmentActivity {
         if (mainRoot != null) mainRoot.setVisibility(View.VISIBLE);
         if (chatModeTag != null) chatModeTag.setText("MEMORIA LOCALE");
         if (anonymousModeButton != null) {
-            anonymousModeButton.setText("●");
+            anonymousModeButton.setText("⚙");
             anonymousModeButton.setTextColor(Color.rgb(150, 165, 180));
-            anonymousModeButton.setContentDescription("Attiva conversazione anonima non salvata");
+            anonymousModeButton.setContentDescription("Apri modalità di conversazione anonima");
         }
         restoreConversation();
     }
