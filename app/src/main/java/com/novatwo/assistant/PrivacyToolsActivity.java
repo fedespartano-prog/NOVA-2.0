@@ -55,7 +55,7 @@ public class PrivacyToolsActivity extends Activity {
         root.addView(subtitle, sp);
 
         addSection(root, "EMAIL TEMPORANEE",
-                "Crea un nuovo indirizzo temporaneo reale, copia l'indirizzo e controlla i messaggi ricevuti direttamente qui. Servizio gratuito Mail.tm; la casella è pubblica/temporanea, non usarla per dati sensibili o account importanti.",
+                "Crea un nuovo indirizzo temporaneo reale, copia l'indirizzo e controlla i messaggi ricevuti direttamente qui. Servizio gratuito Mail.tm; la casella è temporanea e gestita da un provider esterno. Non usarla per dati sensibili o account importanti.",
                 "CREA O APRI EMAIL TEMPORANEA", v -> openTemporaryEmail());
 
         addSection(root, "SCRIVI UN'EMAIL",
