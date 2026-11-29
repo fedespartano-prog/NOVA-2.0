@@ -102,6 +102,7 @@ public class MainActivity extends FragmentActivity {
     private LinearLayout settingsPanel;
     private LinearLayout chatHistory;
     private boolean ttsReady;
+    private boolean ttsInitializationComplete;
     private String pendingSpeechText;
     private boolean requestInProgress;
     private boolean recognitionActive = false;
@@ -738,7 +739,7 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("GROK");
                     keyStore.setSelectedProvider("GROK");
                     try {
-                        setSpinnerProvider("AUTO");
+                        setSpinnerProvider("GROK");
                         rebuildAIManager();
                         updateKeyStatus();
                         Toast.makeText(this, "Chiavi eliminate.", Toast.LENGTH_SHORT).show();
@@ -810,6 +811,7 @@ public class MainActivity extends FragmentActivity {
 
     private void initializeTextToSpeech() {
         textToSpeech = new TextToSpeech(this, result -> {
+            ttsInitializationComplete = true;
             if (result == TextToSpeech.SUCCESS && textToSpeech != null) {
                 try {
                     textToSpeech.setAudioAttributes(new android.media.AudioAttributes.Builder()
@@ -1471,8 +1473,14 @@ public class MainActivity extends FragmentActivity {
             if (orbView != null) orbView.setMode(OrbView.SPEAKING);
             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response");
         } else {
-            pendingSpeechText = spokenText;
-            status.setText("PREPARO LA VOCE ITALIANA...");
+            if (ttsInitializationComplete) {
+                pendingSpeechText = null;
+                status.setText("VOCE ITALIANA NON DISPONIBILE · INSTALLA PAOLA");
+                Toast.makeText(this, "Nessuna voce italiana pronta. Apri le impostazioni NOVA e installa Paola (circa 67 MB) oppure configura i dati vocali Android.", Toast.LENGTH_LONG).show();
+            } else {
+                pendingSpeechText = spokenText;
+                status.setText("PREPARO LA VOCE ITALIANA...");
+            }
             if (orbView != null) orbView.setMode(OrbView.IDLE);
         }
     }
