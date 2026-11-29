@@ -61,8 +61,8 @@ public class VoiceRuntimeSmokeTest {
 
         boolean recognizerAvailable = SpeechRecognizer.isRecognitionAvailable(context);
         Log.i("NOVA_VOICE_TEST", "SpeechRecognizer available on emulator: " + recognizerAvailable);
-        assertTrue("SpeechRecognizer API must be callable on the emulator",
-                Build.VERSION.SDK_INT >= 23);
+        assertTrue("Google Play emulator must expose an Android speech recognition service",
+                recognizerAvailable);
     }
 
     @Test
