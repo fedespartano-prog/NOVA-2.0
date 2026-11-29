@@ -17,7 +17,6 @@ public final class AIProviderFactory {
             String openAIKey,
             String deepSeekKey,
             String geminiKey,
-            String groqKey,
             String grokKey) {
 
         List<AIProvider> available = new ArrayList<>();
