@@ -861,7 +861,8 @@ public class MainActivity extends FragmentActivity {
                 if (ttsReady && pendingSpeechText != null && !pendingSpeechText.trim().isEmpty()) {
                     String queued = pendingSpeechText;
                     pendingSpeechText = null;
-                    speak(queued);
+                    if (orbView != null) orbView.setMode(OrbView.SPEAKING);
+                    textToSpeech.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "nova_response_pending");
                 } else if (!ttsReady && pendingSpeechText != null) {
                     Toast.makeText(this, "La voce italiana Android non è installata. Installa Paola o configura i dati vocali Android.", Toast.LENGTH_LONG).show();
                 }
@@ -1457,8 +1458,9 @@ public class MainActivity extends FragmentActivity {
                         Toast.makeText(MainActivity.this, "Voce Paola non disponibile: " + message, Toast.LENGTH_LONG).show();
                         if (ttsReady && textToSpeech != null) {
                             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response_fallback");
-                        } else if (continuousVoiceMode && !requestInProgress) {
-                            resumeVoiceSession();
+                        } else {
+                            pendingSpeechText = spokenText;
+                            status.setText("PREPARO LA VOCE DI RISERVA...");
                         }
                     });
                 }
