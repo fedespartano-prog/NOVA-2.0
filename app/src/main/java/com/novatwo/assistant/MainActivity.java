@@ -771,7 +771,7 @@ public class MainActivity extends FragmentActivity {
         anonymousMessages = new JSONArray();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if (mainRoot != null) mainRoot.setVisibility(View.VISIBLE);
-        if (chatModeTag != null) chatModeTag.setText("MEMORIA LOCALE");
+        if (chatModeTag != null) { chatModeTag.setText("MEMORIA LOCALE"); chatModeTag.setTextSize(9); }
         if (anonymousModeButton != null) {
             anonymousModeButton.setText("⚙");
             anonymousModeButton.setTextColor(Color.rgb(150, 165, 180));
