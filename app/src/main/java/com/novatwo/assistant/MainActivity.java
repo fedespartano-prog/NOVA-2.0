@@ -831,7 +831,13 @@ public class MainActivity extends FragmentActivity {
                                 if (voice.isNetworkConnectionRequired()) continue;
                                 if (bestItalian == null || voice.getQuality() > bestItalian.getQuality()) bestItalian = voice;
                             }
-                            if (bestItalian != null) textToSpeech.setVoice(bestItalian);
+                            if (bestItalian != null) {
+                                textToSpeech.setVoice(bestItalian);
+                            } else {
+                                ttsReady = false;
+                            }
+                        } else {
+                            ttsReady = false;
                         }
                     }
                 } catch (Exception voiceError) {
