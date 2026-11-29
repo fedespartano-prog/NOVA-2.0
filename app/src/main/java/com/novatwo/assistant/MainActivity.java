@@ -168,6 +168,15 @@ public class MainActivity extends FragmentActivity {
         header.addView(settingsToggle, gearParams);
         root.addView(header, matchWidth());
 
+        Button privacySectionButton = new Button(this);
+        privacySectionButton.setText("⌁  PRIVACY E SICUREZZA");
+        styleButton(privacySectionButton, false);
+        LinearLayout.LayoutParams privacySectionParams = fullButtonParams();
+        privacySectionParams.topMargin = dp(14);
+        root.addView(privacySectionButton, privacySectionParams);
+        privacySectionButton.setOnClickListener(v ->
+                startActivity(new Intent(this, com.novatwo.assistant.PrivacyToolsActivity.class)));
+
 
         TextView intro = label("IL TUO ASSISTENTE", 10, GREEN, true);
         intro.setLetterSpacing(0.22f);
