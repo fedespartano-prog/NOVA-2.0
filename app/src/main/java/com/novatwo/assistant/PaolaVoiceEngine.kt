@@ -60,7 +60,7 @@ class PaolaVoiceEngine(private val context: Context) {
                 if (connection.responseCode !in 200..299) {
                     throw IllegalStateException("Download non riuscito: HTTP ${connection.responseCode}")
                 }
-                val total = connection.contentLengthLong.takeIf { it > 0 } ?: DOWNLOAD_BYTES
+                val total = connection.contentLength.toLong().takeIf { it > 0 } ?: DOWNLOAD_BYTES
                 connection.inputStream.use { input ->
                     FileOutputStream(archive).use { output ->
                         val buffer = ByteArray(64 * 1024)
