@@ -982,22 +982,15 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         AIProvider active = aiManager.getProvider();
-        String providerConsentKey = active.getProviderName().toLowerCase(Locale.ROOT);
-        String providerNameLower = active.getProviderName().toLowerCase(Locale.ROOT);
-        boolean requiresPerRequestConsent = !providerNameLower.equals("groq");
-        boolean providerAlreadyApproved = !requiresPerRequestConsent
-                && getSharedPreferences("nova_provider_consent", MODE_PRIVATE)
-                .getBoolean(providerConsentKey, false);
-        if (providerAlreadyApproved) {
-            sendConfirmedAIMessage(message, active);
-            return;
-        }
+        // Ogni invio richiede una conferma esplicita: NOVA non può verificare
+        // il piano di fatturazione del provider né garantire che l'API sia gratuita.
+        boolean requiresPerRequestConsent = true;
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
                         + (requiresPerRequestConsent
                         ? "ATTENZIONE: questo servizio API può addebitare i token o il consumo al tuo account, in base al piano e al credito disponibili. Questa singola richiesta partirà solo dopo la tua conferma. NOVA ti chiederà conferma ogni volta."
-                        : "Confermando, NOVA ricorderà l'autorizzazione Groq. Verifica di usare il piano gratuito e non attivare crediti o pagamenti.")
+                        : "L'API Groq può essere soggetta a limiti o costi in base al tuo account e al piano. NOVA non può verificare se il tuo account sia gratuito. Controlla le condizioni nella Console Groq: la conferma autorizza questo invio, ma non garantisce l'assenza di addebiti.")
                         + " NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
                         ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
@@ -1007,12 +1000,7 @@ public class MainActivity extends FragmentActivity {
                     setControlsEnabled(true);
                     if (continuousVoiceMode) mainRoot.postDelayed(() -> startListening(), 500);
                 })
-                .setPositiveButton(requiresPerRequestConsent ? "AUTORIZZA SOLO QUESTA VOLTA" : "AUTORIZZA SEMPRE E INVIA", (dialog, which) -> {
-                    if (!requiresPerRequestConsent) {
-                        getSharedPreferences("nova_provider_consent", MODE_PRIVATE).edit()
-                                .putBoolean(providerConsentKey, true).apply();
-                        sessionApprovedProviders.add(providerConsentKey);
-                    }
+                .setPositiveButton("AUTORIZZA SOLO QUESTA VOLTA", (dialog, which) -> {
                     sendConfirmedAIMessage(message, active);
                 })
                 .show();
