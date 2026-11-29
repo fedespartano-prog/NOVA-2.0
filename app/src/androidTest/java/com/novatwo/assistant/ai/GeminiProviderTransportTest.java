@@ -55,6 +55,17 @@ public class GeminiProviderTransportTest {
     }
 
     @Test
+    public void automaticFactoryPrefersGeminiThenUsesGroqOnlyWhenGeminiIsMissing() {
+        AIManager both = AIProviderFactory.createManager(
+                "AUTO", null, null, "fake-gemini-key", "fake-groq-key", null);
+        AIManager groqOnly = AIProviderFactory.createManager(
+                "AUTO", null, null, null, "fake-groq-key", null);
+
+        assertEquals("GEMINI", both.getProvider().getProviderId());
+        assertEquals("GROQ", groqOnly.getProvider().getProviderId());
+    }
+
+    @Test
     public void geminiRequestUsesExpectedEndpointHeaderAndPayload() throws Exception {
         AtomicReference<FakeConnection> captured = new AtomicReference<>();
         String json = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Risposta di prova\"}]}}]}";
