@@ -14,6 +14,9 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.core.app.ActivityScenario;
+
+import com.novatwo.assistant.MainActivity;
 
 import com.google.android.gms.auth.api.identity.Identity;
 import com.novatwo.assistant.integrations.GoogleServicesActivity;
@@ -37,6 +40,13 @@ public class VoiceRuntimeSmokeTest {
     @Rule
     public GrantPermissionRule microphonePermission =
             GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO);
+
+    @Test
+    public void mainActivityStartsOnTheEmulator() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> assertNotNull(activity.getWindow()));
+        }
+    }
 
     @Test
     public void microphoneCaptureAndSpeechRecognizerRuntimeAreReachable() {
