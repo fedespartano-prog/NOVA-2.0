@@ -244,6 +244,15 @@ public class MainActivity extends FragmentActivity {
         chatHeader.addView(chatTitle, new LinearLayout.LayoutParams(0, dp(24), 1));
         TextView localTag = label("MEMORIA LOCALE", 9, GREEN, true);
         chatHeader.addView(localTag);
+        Button clearChatButton = new Button(this);
+        clearChatButton.setText("CANCELLA");
+        clearChatButton.setTextSize(9);
+        styleButton(clearChatButton, false);
+        LinearLayout.LayoutParams clearChatParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        clearChatParams.leftMargin = dp(8);
+        chatHeader.addView(clearChatButton, clearChatParams);
+        clearChatButton.setOnClickListener(v -> confirmClearConversation());
         chatCard.addView(chatHeader);
 
         chatHistory = new LinearLayout(this);
@@ -779,6 +788,24 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void confirmClearConversation() {
+        if (requestInProgress) {
+            Toast.makeText(this, "Attendi la fine della risposta prima di cancellare la chat.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Cancellare tutta la chat?")
+                .setMessage("La cronologia locale di NOVA verrà eliminata. L'operazione non può essere annullata.")
+                .setNegativeButton("ANNULLA", null)
+                .setPositiveButton("CANCELLA", (dialog, which) -> {
+                    memory.clearMemory();
+                    restoreConversation();
+                    status.setText("CHAT CANCELLATA");
+                    Toast.makeText(this, "Conversazione cancellata.", Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
     private void addChatLine(String role, String body) {
         boolean assistant = "assistant".equals(role);
         TextView line = label((assistant ? "NOVA  ·  " : "TU  ·  ") + body,
@@ -1108,21 +1135,30 @@ public class MainActivity extends FragmentActivity {
 
     private String buildConversationPrompt(String currentMessage) {
         JSONArray history = memory.getMessages();
-        StringBuilder context = new StringBuilder();
-        context.append("Rispondi sempre in italiano, tenendo conto della conversazione recente. ");
-        context.append("Non inventare azioni sul telefono che non hai realmente eseguito.\n\n");
-        int start = Math.max(0, history.length() - 9);
-        for (int i = start; i < history.length(); i++) {
+        String current = currentMessage == null ? "" : currentMessage;
+        String base = "Rispondi sempre in italiano e tieni conto della conversazione recente. "
+                + "Non inventare azioni sul telefono che non hai realmente eseguito.\\n\\n";
+        String suffix = "Richiesta attuale dell'utente: " + current;
+        int maximum = com.novatwo.assistant.network.DataUsagePolicy.getMaxPromptCharacters(this);
+        int budget = Math.max(0, maximum - applyPersonality(base + suffix).length());
+        ArrayList<String> recent = new ArrayList<>();
+        for (int i = history.length() - 1; i >= 0; i--) {
             JSONObject item = history.optJSONObject(i);
             if (item == null) continue;
             String role = item.optString("role", "user");
             String content = item.optString("content", "");
             if (content.trim().isEmpty()) continue;
-            if (i == history.length() - 1 && content.equals(currentMessage)) continue;
-            context.append("assistant".equals(role) ? "NOVA: " : "Utente: ");
-            context.append(content).append('\n');
+            if (i == history.length() - 1 && content.equals(current)) continue;
+            String line = ("assistant".equals(role) ? "NOVA: " : "Utente: ")
+                    + content + "\\n";
+            if (line.length() > budget) break;
+            recent.add(0, line);
+            budget -= line.length();
+            if (recent.size() >= 8) break;
         }
-        context.append("Richiesta attuale dell'utente: ").append(currentMessage);
+        StringBuilder context = new StringBuilder(base);
+        for (String line : recent) context.append(line);
+        context.append(suffix);
         return context.toString();
     }
 
