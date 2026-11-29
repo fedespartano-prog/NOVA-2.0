@@ -102,6 +102,7 @@ public class MainActivity extends FragmentActivity {
     private LinearLayout settingsPanel;
     private LinearLayout chatHistory;
     private boolean ttsReady;
+    private String pendingSpeechText;
     private boolean requestInProgress;
     private boolean recognitionActive = false;
     private volatile boolean bargeInActive = false;
@@ -421,6 +422,12 @@ public class MainActivity extends FragmentActivity {
         styleButton(installPaolaButton, false);
         settingsPanel.addView(installPaolaButton, fullButtonParams());
         installPaolaButton.setOnClickListener(v -> installPaolaVoice(installPaolaButton));
+
+        Button systemVoiceButton = new Button(this);
+        systemVoiceButton.setText("CONFIGURA VOCE ANDROID");
+        styleButton(systemVoiceButton, false);
+        settingsPanel.addView(systemVoiceButton, fullButtonParams());
+        systemVoiceButton.setOnClickListener(v -> openSystemVoiceInstaller());
 
         Button testPaolaButton = new Button(this);
         testPaolaButton.setText("PROVA VOCE PAOLA");
@@ -804,21 +811,29 @@ public class MainActivity extends FragmentActivity {
     private void initializeTextToSpeech() {
         textToSpeech = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS && textToSpeech != null) {
-                int language = textToSpeech.setLanguage(Locale.forLanguageTag("it-IT"));
-                ttsReady = language != TextToSpeech.LANG_MISSING_DATA
-                        && language != TextToSpeech.LANG_NOT_SUPPORTED;
-                if (ttsReady) {
-                    textToSpeech.setSpeechRate(0.94f);
-                    textToSpeech.setPitch(1.02f);
-                    if (android.os.Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
-                        android.speech.tts.Voice bestItalian = null;
-                        for (android.speech.tts.Voice voice : textToSpeech.getVoices()) {
-                            if (voice == null || !voice.getLocale().getLanguage().equals("it")) continue;
-                            if (voice.isNetworkConnectionRequired()) continue;
-                            if (bestItalian == null || voice.getQuality() > bestItalian.getQuality()) bestItalian = voice;
+                try {
+                    textToSpeech.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build());
+                    int language = textToSpeech.setLanguage(Locale.forLanguageTag("it-IT"));
+                    ttsReady = language != TextToSpeech.LANG_MISSING_DATA
+                            && language != TextToSpeech.LANG_NOT_SUPPORTED;
+                    if (ttsReady) {
+                        textToSpeech.setSpeechRate(0.94f);
+                        textToSpeech.setPitch(1.02f);
+                        if (android.os.Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
+                            android.speech.tts.Voice bestItalian = null;
+                            for (android.speech.tts.Voice voice : textToSpeech.getVoices()) {
+                                if (voice == null || !voice.getLocale().getLanguage().equals("it")) continue;
+                                if (voice.isNetworkConnectionRequired()) continue;
+                                if (bestItalian == null || voice.getQuality() > bestItalian.getQuality()) bestItalian = voice;
+                            }
+                            if (bestItalian != null) textToSpeech.setVoice(bestItalian);
                         }
-                        if (bestItalian != null) textToSpeech.setVoice(bestItalian);
                     }
+                } catch (Exception voiceError) {
+                    ttsReady = false;
                 }
                 textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {
@@ -838,12 +853,37 @@ public class MainActivity extends FragmentActivity {
                         stopBargeInMonitor();
                         runOnUiThread(() -> {
                             if (orbView != null) orbView.setMode(OrbView.IDLE);
+                            status.setText("ERRORE RIPRODUZIONE VOCALE");
                             if (continuousVoiceMode && !requestInProgress && !recognitionActive) startListening();
                         });
                     }
                 });
+                if (ttsReady && pendingSpeechText != null && !pendingSpeechText.trim().isEmpty()) {
+                    String queued = pendingSpeechText;
+                    pendingSpeechText = null;
+                    speak(queued);
+                } else if (!ttsReady && pendingSpeechText != null) {
+                    Toast.makeText(this, "La voce italiana Android non è installata. Installa Paola o configura i dati vocali Android.", Toast.LENGTH_LONG).show();
+                }
+            } else {
+                ttsReady = false;
+                if (pendingSpeechText != null) {
+                    Toast.makeText(this, "Sintesi vocale Android non disponibile. Installa la voce Paola o i dati vocali italiani.", Toast.LENGTH_LONG).show();
+                }
             }
         });
+    }
+
+    private void openSystemVoiceInstaller() {
+        try {
+            startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+            } catch (Exception ignored) {
+                Toast.makeText(this, "Apri le impostazioni Android e cerca Sintesi vocale.", Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void registerVoiceReceiver() {
@@ -1429,8 +1469,9 @@ public class MainActivity extends FragmentActivity {
             if (orbView != null) orbView.setMode(OrbView.SPEAKING);
             textToSpeech.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "nova_response");
         } else {
-            if (orbView != null) orbView.setMode(continuousVoiceMode ? OrbView.LISTENING : OrbView.IDLE);
-            if (continuousVoiceMode && !requestInProgress) resumeVoiceSession();
+            pendingSpeechText = spokenText;
+            status.setText("PREPARO LA VOCE ITALIANA...");
+            if (orbView != null) orbView.setMode(OrbView.IDLE);
         }
     }
 
