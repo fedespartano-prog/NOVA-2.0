@@ -409,7 +409,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(voiceSecurityInfo, matchWidth());
 
         Button installPaolaButton = new Button(this);
-        installPaolaButton.setText(paolaVoice.isInstalled() ? "VOCE PAOLA INSTALLATA" : "INSTALLA VOCE PAOLA · 21 MB");
+        installPaolaButton.setText(paolaVoice.isInstalled() ? "VOCE PAOLA INSTALLATA" : "INSTALLA VOCE PAOLA · 64 MB");
         styleButton(installPaolaButton, false);
         settingsPanel.addView(installPaolaButton, fullButtonParams());
         installPaolaButton.setOnClickListener(v -> installPaolaVoice(installPaolaButton));
@@ -1255,7 +1255,7 @@ public class MainActivity extends FragmentActivity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Installa la voce italiana Paola")
-                .setMessage("Scaricherò circa 21 MB una sola volta. Dopo l'installazione la sintesi vocale funziona offline. Il download usa Internet e può consumare i tuoi giga: se preferisci, fallo sotto Wi-Fi. Non richiede abbonamenti.")
+                .setMessage("Scaricherò circa 64 MB una sola volta. Dopo l'installazione la sintesi vocale funziona offline. Il download usa Internet e può consumare i tuoi giga: se preferisci, fallo sotto Wi-Fi. Non richiede abbonamenti.")
                 .setNegativeButton("ANNULLA", null)
                 .setPositiveButton("SCARICA", (dialog, which) -> {
                     button.setEnabled(false);
