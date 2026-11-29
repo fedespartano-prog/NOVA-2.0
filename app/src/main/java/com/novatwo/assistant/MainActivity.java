@@ -93,7 +93,8 @@ public class MainActivity extends FragmentActivity {
     private EditText messageInput;
     private EditText deepSeekInput;
     private EditText openAIInput;
-    private EditText groqInput;
+    private EditText grokInput;
+    private EditText geminiInput;
     private Button callToggleButton;
     private Spinner providerSpinner;
     private Button listenButton;
@@ -128,6 +129,7 @@ public class MainActivity extends FragmentActivity {
 
         createInterface();
         loadAIConfiguration();
+        wireProviderSelection();
         restoreConversation();
         initializeTextToSpeech();
         registerVoiceReceiver();
@@ -332,7 +334,7 @@ public class MainActivity extends FragmentActivity {
             }
         });
 
-        TextView providerLine = label("AI · GROQ", 10, MUTED, false);
+        TextView providerLine = label("AI · GROK PRINCIPALE", 10, MUTED, false);
         providerLine.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams providerParams = wrap();
         providerParams.topMargin = dp(13);
@@ -350,7 +352,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(providerStatus, matchWidth());
 
         providerSpinner = new Spinner(this);
-        String[] providers = {"GROQ · UNICO PROVIDER ATTIVO"};
+        String[] providers = {"GROK · PRINCIPALE", "DEEPSEEK", "GEMINI", "OPENAI", "AUTO · MIGLIORE DISPONIBILE"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, providers);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -362,10 +364,16 @@ public class MainActivity extends FragmentActivity {
         keyStatus.setPadding(0, dp(8), 0, dp(3));
         settingsPanel.addView(keyStatus, matchWidth());
 
-        groqInput = createKeyInput("Incolla qui la chiave API Groq");
-        settingsPanel.addView(groqInput, matchWidth());
+        grokInput = createKeyInput("Incolla qui la chiave API Grok (xAI)");
+        settingsPanel.addView(grokInput, matchWidth());
+        deepSeekInput = createKeyInput("Incolla qui la chiave API DeepSeek");
+        settingsPanel.addView(deepSeekInput, matchWidth());
+        geminiInput = createKeyInput("Incolla qui la chiave API Gemini");
+        settingsPanel.addView(geminiInput, matchWidth());
+        openAIInput = createKeyInput("Incolla qui la chiave API OpenAI");
+        settingsPanel.addView(openAIInput, matchWidth());
 
-        TextView keyHint = label("NOVA utilizza esclusivamente Groq in questa versione. La chiave viene salvata cifrata sul telefono. Nessun altro provider AI verrà contattato.", 10,
+        TextView keyHint = label("Grok è il provider iniziale. Puoi scegliere manualmente DeepSeek, Gemini o OpenAI, oppure AUTO. Le chiavi vengono cifrate sul telefono. Grok API e altri servizi possono avere costi: NOVA chiede conferma prima di ogni invio e non cambia provider da sola.", 10,
                 MUTED, false);
         settingsPanel.addView(keyHint, matchWidth());
 
@@ -594,27 +602,27 @@ public class MainActivity extends FragmentActivity {
 
     private void loadAIConfiguration() {
         try {
-            // Modalità di prova: blocca NOVA sul solo provider Groq.
-            keyStore.setSelectedProvider("GROQ");
-            setSpinnerProvider("GROQ");
+            String selected = keyStore.getSelectedProvider();
+            if (selected == null || selected.trim().isEmpty()) selected = "GROK";
+            setSpinnerProvider(selected);
             rebuildAIManager();
             updateKeyStatus();
         } catch (Exception e) {
             aiManager = new AIManager();
-            status.setText("CONFIGURAZIONE GROQ DA VERIFICARE");
+            status.setText("CONFIGURAZIONE AI DA VERIFICARE");
             providerStatus.setText("NOVA non riesce a leggere la configurazione AI: " + safeMessage(e));
             if (keyStatus != null) keyStatus.setText("Chiavi AI: lettura non riuscita");
         }
     }
 
     private void updateKeyStatus() throws Exception {
-        boolean groq = hasKey("GROQ");
-        keyStatus.setText("Chiave Groq: " + (groq ? "SALVATA" : "NON SALVATA"));
+        keyStatus.setText("Grok: " + yesNo(hasKey("GROK"))
+                + "  ·  DeepSeek: " + yesNo(hasKey("DEEPSEEK"))
+                + "  ·  Gemini: " + yesNo(hasKey("GEMINI"))
+                + "  ·  OpenAI: " + yesNo(hasKey("OPENAI")));
     }
 
-    private String yesNo(boolean value) {
-        return value ? "✓" : "—";
-    }
+    private String yesNo(boolean value) { return value ? "SALVATA" : "—"; }
 
     private boolean hasKey(String provider) throws Exception {
         String key = keyStore.getKey(provider);
@@ -623,26 +631,63 @@ public class MainActivity extends FragmentActivity {
 
     private void setSpinnerProvider(String provider) {
         if (providerSpinner == null) return;
-        providerSpinner.setSelection(0);
+        String value = provider == null ? "GROK" : provider.trim().toUpperCase(Locale.ROOT);
+        int index;
+        switch (value) {
+            case "DEEPSEEK": index = 1; break;
+            case "GEMINI": index = 2; break;
+            case "OPENAI": index = 3; break;
+            case "AUTO": index = 4; break;
+            default: index = 0;
+        }
+        providerSpinner.setSelection(index);
     }
 
     private String selectedProvider() {
-        return "GROQ";
+        if (providerSpinner == null) return "GROK";
+        switch (providerSpinner.getSelectedItemPosition()) {
+            case 1: return "DEEPSEEK";
+            case 2: return "GEMINI";
+            case 3: return "OPENAI";
+            case 4: return "AUTO";
+            default: return "GROK";
+        }
+    }
+
+    private void wireProviderSelection() {
+        if (providerSpinner == null) return;
+        providerSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                                                  int position, long id) {
+                String selected = selectedProvider();
+                keyStore.setSelectedProvider(selected);
+                try {
+                    rebuildAIManager();
+                    updateKeyStatus();
+                } catch (Exception e) {
+                    status.setText("ERRORE CONFIGURAZIONE AI");
+                    providerStatus.setText(safeMessage(e));
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
     }
 
     private void saveAIConfiguration() {
         try {
-            saveIfProvided("GROQ", groqInput);
-            String selected = "GROQ";
+            saveIfProvided("GROK", grokInput);
+            saveIfProvided("DEEPSEEK", deepSeekInput);
+            saveIfProvided("GEMINI", geminiInput);
+            saveIfProvided("OPENAI", openAIInput);
+            String selected = selectedProvider();
             keyStore.setSelectedProvider(selected);
-            String savedKey = keyStore.getKey(selected);
-            if (savedKey == null || savedKey.trim().isEmpty()) {
-                throw new IllegalStateException("La chiave API " + selected + " non risulta salvata sul telefono.");
-            }
-            groqInput.setText("");
+            grokInput.setText("");
+            deepSeekInput.setText("");
+            geminiInput.setText("");
+            openAIInput.setText("");
             rebuildAIManager();
             updateKeyStatus();
-            Toast.makeText(this, "Chiave " + selected + " salvata e riletta correttamente sul telefono.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Configurazione AI salvata e chiavi rilette dal telefono.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Salvataggio AI non riuscito: " + safeMessage(e),
                     Toast.LENGTH_LONG).show();
@@ -655,11 +700,13 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void rebuildAIManager() throws Exception {
-        // In questa build di prova viene interrogato esclusivamente il provider scelto.
         String selected = selectedProvider();
-        String groqKey = "GROQ".equals(selected) ? keyStore.getKey("GROQ") : null;
+        String openAIKey = keyStore.getKey("OPENAI");
+        String deepSeekKey = keyStore.getKey("DEEPSEEK");
+        String geminiKey = keyStore.getKey("GEMINI");
+        String grokKey = keyStore.getKey("GROK");
         aiManager = AIProviderFactory.createManager(
-                "GROQ", null, null, null, groqKey, null);
+                selected, openAIKey, deepSeekKey, geminiKey, null, grokKey);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
@@ -667,7 +714,7 @@ public class MainActivity extends FragmentActivity {
         } else {
             status.setText("PRONTA · " + provider.getProviderName().toUpperCase(Locale.ROOT));
             providerStatus.setText("Provider attivo: " + provider.getProviderName()
-                    + "  ·  modalità " + selected);
+                    + " · modalità " + selected);
         }
     }
 
@@ -681,6 +728,7 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("OPENAI");
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
+                    keyStore.deleteKey("GROK");
                     keyStore.deleteKey("GROK");
                     keyStore.setSelectedProvider("AUTO");
                     try {
@@ -1032,6 +1080,11 @@ public class MainActivity extends FragmentActivity {
         return context.toString();
     }
 
+    private String activeProviderName() {
+        AIProvider current = aiManager == null ? null : aiManager.getProvider();
+        return current == null ? "provider AI" : current.getProviderName();
+    }
+
     private void sendConfirmedAIMessage(String message, AIProvider active) {
         String finalPrompt = applyPersonality(buildConversationPrompt(message));
         NetworkRequestGuard.Decision networkDecision = NetworkRequestGuard.check(this, finalPrompt);
@@ -1066,8 +1119,8 @@ public class MainActivity extends FragmentActivity {
                     String diagnostic = error == null || error.trim().isEmpty()
                             ? "Google non ha restituito dettagli sull'errore."
                             : error.trim();
-                    addChatLine("assistant", "Richiesta Gemini non riuscita.\n" + diagnostic);
-                    status.setText("GEMINI · ERRORE DETTAGLIATO DISPONIBILE");
+                    addChatLine("assistant", "Richiesta a " + activeProviderName() + " non riuscita.\n" + diagnostic);
+                    status.setText("ERRORE PROVIDER · DETTAGLIO DISPONIBILE");
                     Toast.makeText(MainActivity.this, diagnostic, Toast.LENGTH_LONG).show();
                     if (orbView != null) orbView.setMode(OrbView.IDLE);
                     setControlsEnabled(true);
