@@ -2,6 +2,7 @@ package com.novatwo.assistant.voice;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
@@ -13,6 +14,9 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import com.google.android.gms.auth.api.identity.Identity;
+import com.novatwo.assistant.integrations.GoogleServicesActivity;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.GrantPermissionRule;
 
@@ -63,6 +67,15 @@ public class VoiceRuntimeSmokeTest {
         Log.i("NOVA_VOICE_TEST", "SpeechRecognizer available on emulator: " + recognizerAvailable);
         assertTrue("Google Play emulator must expose an Android speech recognition service",
                 recognizerAvailable);
+    }
+
+    @Test
+    public void googleWorkspaceConnectorIsRegisteredAndIdentityClientIsAvailable() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertNotNull(context.getPackageManager().getActivityInfo(
+                new ComponentName(context, GoogleServicesActivity.class), 0));
+        assertNotNull("Google Identity client should be available on the Google Play emulator",
+                Identity.getAuthorizationClient(context));
     }
 
     @Test
