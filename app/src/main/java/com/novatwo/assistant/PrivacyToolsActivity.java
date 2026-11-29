@@ -23,6 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.novatwo.assistant.TemporaryEmailClient.Inbox;
+import com.novatwo.assistant.network.NetworkConnectionManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -116,19 +117,21 @@ public class PrivacyToolsActivity extends Activity {
     }
 
     private void createInbox(Inbox oldInbox) {
-        toast("Sto creando la casella temporanea...");
-        new Thread(() -> {
-            try {
-                if (oldInbox != null) temporaryEmailClient.deleteInbox(oldInbox);
-                Inbox created = temporaryEmailClient.createInbox();
-                runOnUiThread(() -> {
-                    toast("Nuovo indirizzo creato.");
-                    showInboxDialog(created);
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> toast("Creazione email non riuscita: " + safe(e)));
-            }
-        }, "NOVA-TempMail-Create").start();
+        runNetworkOperationWithMeteredWarning("creare una casella email temporanea", () -> {
+            toast("Sto creando la casella temporanea...");
+            new Thread(() -> {
+                try {
+                    if (oldInbox != null) temporaryEmailClient.deleteInbox(oldInbox);
+                    Inbox created = temporaryEmailClient.createInbox();
+                    runOnUiThread(() -> {
+                        toast("Nuovo indirizzo creato.");
+                        showInboxDialog(created);
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("Creazione email non riuscita: " + safe(e)));
+                }
+            }, "NOVA-TempMail-Create").start();
+        });
     }
 
     private void showInboxDialog(Inbox inbox) {
@@ -188,15 +191,30 @@ public class PrivacyToolsActivity extends Activity {
     }
 
     private void refreshMessages(Inbox inbox) {
-        toast("Controllo i messaggi...");
-        new Thread(() -> {
-            try {
-                JSONArray messages = temporaryEmailClient.listMessages(inbox);
-                runOnUiThread(() -> showMessages(inbox, messages));
-            } catch (Exception e) {
-                runOnUiThread(() -> toast("Lettura messaggi non riuscita: " + safe(e)));
-            }
-        }, "NOVA-TempMail-Refresh").start();
+        runNetworkOperationWithMeteredWarning("controllare i messaggi email", () -> {
+            toast("Controllo i messaggi...");
+            new Thread(() -> {
+                try {
+                    JSONArray messages = temporaryEmailClient.listMessages(inbox);
+                    runOnUiThread(() -> showMessages(inbox, messages));
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("Lettura messaggi non riuscita: " + safe(e)));
+                }
+            }, "NOVA-TempMail-Refresh").start();
+        });
+    }
+
+    private void runNetworkOperationWithMeteredWarning(String action, Runnable operation) {
+        if (NetworkConnectionManager.isConnectionMetered(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Connessione a consumo")
+                    .setMessage("Per " + action + " NOVA userà Internet. Le richieste email sono leggere, ma consumano una piccola quantità di dati mobili. Vuoi continuare?")
+                    .setNegativeButton("ANNULLA", null)
+                    .setPositiveButton("CONTINUA", (d, w) -> operation.run())
+                    .show();
+        } else {
+            operation.run();
+        }
     }
 
     private void showMessages(Inbox inbox, JSONArray messages) {
