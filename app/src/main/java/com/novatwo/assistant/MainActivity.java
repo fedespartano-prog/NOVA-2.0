@@ -344,6 +344,7 @@ public class MainActivity extends FragmentActivity {
 
         providerSpinner = new Spinner(this);
         String[] providers = {
+                "AUTO · GEMINI, POI GROQ (SOLO QUOTE GRATUITE)",
                 "GEMINI · QUOTA GRATUITA SE DISPONIBILE",
                 "GROQ · PIANO GRATUITO SE DISPONIBILE"
         };
@@ -594,7 +595,7 @@ public class MainActivity extends FragmentActivity {
     private void loadAIConfiguration() {
         try {
             String saved = keyStore.getSelectedProvider();
-            if (!"GEMINI".equals(saved) && !"GROQ".equals(saved)) saved = "GEMINI";
+            if (!"AUTO".equals(saved) && !"GEMINI".equals(saved) && !"GROQ".equals(saved)) saved = "AUTO";
             setSpinnerProvider(saved);
             keyStore.setSelectedProvider(saved);
             rebuildAIManager();
@@ -625,15 +626,19 @@ public class MainActivity extends FragmentActivity {
 
     private void setSpinnerProvider(String provider) {
         if (providerSpinner == null) return;
-        providerSpinner.setSelection("GROQ".equalsIgnoreCase(provider) ? 1 : 0);
+        if ("GROQ".equalsIgnoreCase(provider)) providerSpinner.setSelection(2);
+        else if ("GEMINI".equalsIgnoreCase(provider)) providerSpinner.setSelection(1);
+        else providerSpinner.setSelection(0);
     }
 
     private String selectedProvider() {
         if (providerSpinner == null || providerSpinner.getSelectedItem() == null) {
-            return keyStore == null ? "GEMINI" : keyStore.getSelectedProvider();
+            return keyStore == null ? "AUTO" : keyStore.getSelectedProvider();
         }
         String choice = providerSpinner.getSelectedItem().toString().toUpperCase(Locale.ROOT);
-        return choice.startsWith("GROQ") ? "GROQ" : "GEMINI";
+        if (choice.startsWith("GROQ")) return "GROQ";
+        if (choice.startsWith("GEMINI")) return "GEMINI";
+        return "AUTO";
     }
 
     private void saveAIConfiguration() {
@@ -641,10 +646,17 @@ public class MainActivity extends FragmentActivity {
             saveIfProvided("GEMINI", geminiInput);
             saveIfProvided("GROQ", groqInput);
             String selected = selectedProvider();
-            String savedKey = keyStore.getKey(selected);
-            if (savedKey == null || savedKey.trim().isEmpty()) {
-                throw new IllegalStateException("Inserisci la chiave API " + selected
-                        + " selezionata prima di salvare.");
+            boolean hasGemini = hasKey("GEMINI");
+            boolean hasGroq = hasKey("GROQ");
+            if ("AUTO".equals(selected) && !hasGemini && !hasGroq) {
+                throw new IllegalStateException("Inserisci almeno una chiave Gemini o Groq per la modalità automatica.");
+            }
+            if (!"AUTO".equals(selected)) {
+                String savedKey = keyStore.getKey(selected);
+                if (savedKey == null || savedKey.trim().isEmpty()) {
+                    throw new IllegalStateException("Inserisci la chiave API " + selected
+                            + " selezionata prima di salvare.");
+                }
             }
             keyStore.setSelectedProvider(selected);
             geminiInput.setText("");
@@ -692,9 +704,9 @@ public class MainActivity extends FragmentActivity {
                     keyStore.deleteKey("GEMINI");
                     keyStore.deleteKey("GROQ");
                     keyStore.deleteKey("GROK");
-                    keyStore.setSelectedProvider("GEMINI");
+                    keyStore.setSelectedProvider("AUTO");
                     try {
-                        setSpinnerProvider("GEMINI");
+                        setSpinnerProvider("AUTO");
                         rebuildAIManager();
                         updateKeyStatus();
                         Toast.makeText(this, "Chiavi eliminate.", Toast.LENGTH_SHORT).show();
