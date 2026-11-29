@@ -2,13 +2,13 @@ package com.novatwo.assistant.ai;
 
 import com.novatwo.assistant.ai.providers.DeepSeekProvider;
 import com.novatwo.assistant.ai.providers.GeminiProvider;
-import com.novatwo.assistant.ai.providers.GrokProvider;
+import com.novatwo.assistant.ai.providers.GroqProvider;
 import com.novatwo.assistant.ai.providers.OpenAIProvider;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Creates only configured providers. AUTO order is Grok, DeepSeek, Gemini, OpenAI. */
+/** Creates only configured providers. AUTO order is Groq, DeepSeek, Gemini, OpenAI. */
 public final class AIProviderFactory {
     private AIProviderFactory() { }
 
@@ -17,10 +17,10 @@ public final class AIProviderFactory {
             String openAIKey,
             String deepSeekKey,
             String geminiKey,
-            String grokKey) {
+            String groqKey) {
 
         List<AIProvider> available = new ArrayList<>();
-        addIfPresent(available, grokKey, "GROK");
+        addIfPresent(available, groqKey, "GROQ");
         addIfPresent(available, deepSeekKey, "DEEPSEEK");
         addIfPresent(available, geminiKey, "GEMINI");
         addIfPresent(available, openAIKey, "OPENAI");
@@ -33,8 +33,8 @@ public final class AIProviderFactory {
     private static void addIfPresent(List<AIProvider> providers, String key, String type) {
         if (key == null || key.trim().isEmpty()) return;
         switch (type) {
-            case "GROK":
-                providers.add(new GrokProvider(key.trim()));
+            case "GROQ":
+                providers.add(new GroqProvider(key.trim()));
                 break;
             case "DEEPSEEK":
                 providers.add(new DeepSeekProvider(key.trim()));
