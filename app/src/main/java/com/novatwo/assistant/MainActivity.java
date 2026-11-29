@@ -736,6 +736,10 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void toggleAnonymousConversation() {
+        if (requestInProgress) {
+            Toast.makeText(this, "Attendi la risposta prima di cambiare modalità.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!anonymousConversation) {
             int capability = BiometricManager.from(this).canAuthenticate(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG);
