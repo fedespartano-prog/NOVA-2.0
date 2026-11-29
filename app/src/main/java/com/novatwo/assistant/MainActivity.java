@@ -93,7 +93,7 @@ public class MainActivity extends FragmentActivity {
     private EditText messageInput;
     private EditText deepSeekInput;
     private EditText openAIInput;
-    private EditText grokInput;
+    private EditText groqInput;
     private Button callToggleButton;
     private Spinner providerSpinner;
     private Button listenButton;
@@ -323,7 +323,7 @@ public class MainActivity extends FragmentActivity {
             }
         });
 
-        TextView providerLine = label("AI · GROK", 10, MUTED, false);
+        TextView providerLine = label("AI · GROQ", 10, MUTED, false);
         providerLine.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams providerParams = wrap();
         providerParams.topMargin = dp(13);
@@ -341,7 +341,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(providerStatus, matchWidth());
 
         providerSpinner = new Spinner(this);
-        String[] providers = {"GROK · UNICO PROVIDER ATTIVO"};
+        String[] providers = {"GROQ · UNICO PROVIDER ATTIVO"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, providers);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -353,10 +353,10 @@ public class MainActivity extends FragmentActivity {
         keyStatus.setPadding(0, dp(8), 0, dp(3));
         settingsPanel.addView(keyStatus, matchWidth());
 
-        grokInput = createKeyInput("Incolla qui la chiave API Grok");
-        settingsPanel.addView(grokInput, matchWidth());
+        groqInput = createKeyInput("Incolla qui la chiave API Groq");
+        settingsPanel.addView(groqInput, matchWidth());
 
-        TextView keyHint = label("NOVA utilizza esclusivamente Grok in questa versione. La chiave viene salvata cifrata sul telefono. Nessun altro provider AI verrà contattato.", 10,
+        TextView keyHint = label("NOVA utilizza esclusivamente Groq in questa versione. La chiave viene salvata cifrata sul telefono. Nessun altro provider AI verrà contattato.", 10,
                 MUTED, false);
         settingsPanel.addView(keyHint, matchWidth());
 
@@ -585,22 +585,22 @@ public class MainActivity extends FragmentActivity {
 
     private void loadAIConfiguration() {
         try {
-            // Modalità di prova: blocca NOVA sul solo provider Grok.
-            keyStore.setSelectedProvider("GROK");
-            setSpinnerProvider("GROK");
+            // Modalità di prova: blocca NOVA sul solo provider Groq.
+            keyStore.setSelectedProvider("GROQ");
+            setSpinnerProvider("GROQ");
             rebuildAIManager();
             updateKeyStatus();
         } catch (Exception e) {
             aiManager = new AIManager();
-            status.setText("CONFIGURAZIONE GROK DA VERIFICARE");
+            status.setText("CONFIGURAZIONE GROQ DA VERIFICARE");
             providerStatus.setText("NOVA non riesce a leggere la configurazione AI: " + safeMessage(e));
             if (keyStatus != null) keyStatus.setText("Chiavi AI: lettura non riuscita");
         }
     }
 
     private void updateKeyStatus() throws Exception {
-        boolean grok = hasKey("GROK");
-        keyStatus.setText("Chiave Grok: " + (grok ? "SALVATA" : "NON SALVATA"));
+        boolean groq = hasKey("GROQ");
+        keyStatus.setText("Chiave Groq: " + (groq ? "SALVATA" : "NON SALVATA"));
     }
 
     private String yesNo(boolean value) {
@@ -618,19 +618,19 @@ public class MainActivity extends FragmentActivity {
     }
 
     private String selectedProvider() {
-        return "GROK";
+        return "GROQ";
     }
 
     private void saveAIConfiguration() {
         try {
-            saveIfProvided("GROK", grokInput);
-            String selected = "GROK";
+            saveIfProvided("GROQ", groqInput);
+            String selected = "GROQ";
             keyStore.setSelectedProvider(selected);
             String savedKey = keyStore.getKey(selected);
             if (savedKey == null || savedKey.trim().isEmpty()) {
                 throw new IllegalStateException("La chiave API " + selected + " non risulta salvata sul telefono.");
             }
-            grokInput.setText("");
+            groqInput.setText("");
             rebuildAIManager();
             updateKeyStatus();
             Toast.makeText(this, "Chiave " + selected + " salvata e riletta correttamente sul telefono.", Toast.LENGTH_LONG).show();
@@ -648,9 +648,9 @@ public class MainActivity extends FragmentActivity {
     private void rebuildAIManager() throws Exception {
         // In questa build di prova viene interrogato esclusivamente il provider scelto.
         String selected = selectedProvider();
-        String grokKey = "GROK".equals(selected) ? keyStore.getKey("GROK") : null;
+        String groqKey = "GROQ".equals(selected) ? keyStore.getKey("GROQ") : null;
         aiManager = AIProviderFactory.createManager(
-                "GROK", null, null, null, null, grokKey);
+                "GROQ", null, null, null, groqKey, null);
         AIProvider provider = aiManager.getProvider();
         if (provider == null) {
             status.setText("PRONTA · CONFIGURA " + selected);
@@ -984,7 +984,7 @@ public class MainActivity extends FragmentActivity {
         AIProvider active = aiManager.getProvider();
         String providerConsentKey = active.getProviderName().toLowerCase(Locale.ROOT);
         String providerNameLower = active.getProviderName().toLowerCase(Locale.ROOT);
-        boolean requiresPerRequestConsent = !providerNameLower.equals("grok");
+        boolean requiresPerRequestConsent = !providerNameLower.equals("groq");
         boolean providerAlreadyApproved = !requiresPerRequestConsent
                 && getSharedPreferences("nova_provider_consent", MODE_PRIVATE)
                 .getBoolean(providerConsentKey, false);
@@ -997,7 +997,7 @@ public class MainActivity extends FragmentActivity {
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
                         + (requiresPerRequestConsent
                         ? "ATTENZIONE: questo servizio API può addebitare i token o il consumo al tuo account, in base al piano e al credito disponibili. Questa singola richiesta partirà solo dopo la tua conferma. NOVA ti chiederà conferma ogni volta."
-                        : "Confermando, NOVA ricorderà l'autorizzazione Grok. Verifica di usare il piano gratuito e non attivare crediti o pagamenti.")
+                        : "Confermando, NOVA ricorderà l'autorizzazione Groq. Verifica di usare il piano gratuito e non attivare crediti o pagamenti.")
                         + " NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
                         ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
