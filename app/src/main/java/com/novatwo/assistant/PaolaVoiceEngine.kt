@@ -114,9 +114,9 @@ class PaolaVoiceEngine(private val context: Context) {
                         }
                     }
                 }
-                if (!foundModel || !foundTokens) {
+                if (!foundModel || !foundTokens || !isInstalled()) {
                     modelDirectory.deleteRecursively()
-                    throw IllegalStateException("Il pacchetto della voce non contiene i file necessari")
+                    throw IllegalStateException("Il pacchetto della voce non contiene un modello ONNX e i tokens validi")
                 }
                 archive.delete()
                 onProgress(100)
