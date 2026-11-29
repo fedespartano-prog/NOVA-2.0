@@ -18,21 +18,38 @@ import java.nio.charset.StandardCharsets;
 
 public class GeminiProvider implements AIProvider {
 
+    public interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws Exception;
+    }
+
     private final String apiKey;
     private final String modelId;
     private final String displayName;
+    private final ConnectionFactory connectionFactory;
 
     public GeminiProvider(String apiKey) {
-        this(apiKey, "gemini-3.1-flash-lite", "Gemini");
+        this(apiKey, "gemini-3.1-flash-lite", "Gemini",
+                url -> (HttpURLConnection) url.openConnection());
     }
 
     public GeminiProvider(String apiKey, String modelId, String displayName) {
+        this(apiKey, modelId, displayName,
+                url -> (HttpURLConnection) url.openConnection());
+    }
+
+    /** Injectable transport lets tests exercise the real request without using an API key or Internet. */
+    public GeminiProvider(String apiKey, String modelId, String displayName,
+                          ConnectionFactory connectionFactory) {
         if (modelId == null || !modelId.matches("[a-zA-Z0-9._-]+")) {
             throw new IllegalArgumentException("ID modello Gemini non valido.");
+        }
+        if (connectionFactory == null) {
+            throw new IllegalArgumentException("Trasporto Gemini non valido.");
         }
         this.apiKey = apiKey;
         this.modelId = modelId;
         this.displayName = displayName == null ? "Gemini" : displayName;
+        this.connectionFactory = connectionFactory;
     }
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -62,7 +79,7 @@ public class GeminiProvider implements AIProvider {
             try {
                 URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/"
                         + modelId + ":generateContent");
-                connection = (HttpURLConnection) url.openConnection();
+                connection = connectionFactory.open(url);
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(45000);
