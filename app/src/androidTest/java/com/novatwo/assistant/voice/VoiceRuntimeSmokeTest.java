@@ -85,15 +85,24 @@ public class VoiceRuntimeSmokeTest {
                             && language != TextToSpeech.LANG_NOT_SUPPORTED);
 
             CountDownLatch spoken = new CountDownLatch(1);
+            AtomicInteger speechStatus = new AtomicInteger(TextToSpeech.ERROR);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String utteranceId) { }
-                @Override public void onDone(String utteranceId) { spoken.countDown(); }
-                @Override public void onError(String utteranceId) { spoken.countDown(); }
+                @Override public void onDone(String utteranceId) {
+                    speechStatus.set(TextToSpeech.SUCCESS);
+                    spoken.countDown();
+                }
+                @Override public void onError(String utteranceId) {
+                    speechStatus.set(TextToSpeech.ERROR);
+                    spoken.countDown();
+                }
             });
-            tts.speak("Ciao, sono NOVA. Questa è una prova della voce italiana.",
+            int speakResult = tts.speak("Ciao, sono NOVA. Questa è una prova della voce italiana.",
                     TextToSpeech.QUEUE_FLUSH, null, "nova-emulator-voice-test");
+            assertEquals("TTS rejected the Italian test phrase", TextToSpeech.SUCCESS, speakResult);
             assertTrue("TTS did not finish the Italian test phrase",
                     spoken.await(25, TimeUnit.SECONDS));
+            assertEquals("TTS reported an error while speaking", TextToSpeech.SUCCESS, speechStatus.get());
         } finally {
             tts.shutdown();
         }
