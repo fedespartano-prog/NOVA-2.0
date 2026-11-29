@@ -1,4 +1,4 @@
-name: Build NOVA 2.0 APK
+name: Build and test NOVA 2.0
 
 on:
   push:
@@ -12,9 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-and-emulator-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,16 +36,29 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Download sherpa-onnx Android arm64 runtime
+      - name: Download sherpa-onnx Android native runtimes
         run: |
-          mkdir -p /tmp/sherpa-android app/src/main/jniLibs/arm64-v8a
+          mkdir -p /tmp/sherpa-android app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/x86_64
           curl -L --fail --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2 -o /tmp/sherpa-android.tar.bz2
           tar -xjf /tmp/sherpa-android.tar.bz2 -C /tmp/sherpa-android
           find /tmp/sherpa-android -type f -path '*/arm64-v8a/*.so' -exec cp {} app/src/main/jniLibs/arm64-v8a/ \;
+          find /tmp/sherpa-android -type f -path '*/x86_64/*.so' -exec cp {} app/src/main/jniLibs/x86_64/ \;
           test -n "$(find app/src/main/jniLibs/arm64-v8a -name '*.so' -print -quit)"
-          ls -lh app/src/main/jniLibs/arm64-v8a
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace assembleDebug
+          test -n "$(find app/src/main/jniLibs/x86_64 -name '*.so' -print -quit)"
+          ls -lh app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/x86_64
+
+      - name: Run unit tests and assemble APKs
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest
+
+      - name: Run instrumented tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
