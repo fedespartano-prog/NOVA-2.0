@@ -27,7 +27,7 @@ class PaolaVoiceEngine(private val context: Context) {
     companion object {
         const val MODEL_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-it_IT-paola-medium.tar.bz2"
-        const val DOWNLOAD_BYTES = 67_213_000L
+        const val DOWNLOAD_BYTES = 67_221_173L
         private const val MODEL_DIR = "paola-voice"
     }
 
