@@ -409,7 +409,7 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(voiceSecurityInfo, matchWidth());
 
         Button installPaolaButton = new Button(this);
-        installPaolaButton.setText(paolaVoice.isInstalled() ? "VOCE PAOLA INSTALLATA" : "INSTALLA VOCE PAOLA · 21 MB");
+        installPaolaButton.setText(paolaVoice.isInstalled() ? "VOCE PAOLA INSTALLATA" : "INSTALLA VOCE PAOLA · 65 MB");
         styleButton(installPaolaButton, false);
         settingsPanel.addView(installPaolaButton, fullButtonParams());
         installPaolaButton.setOnClickListener(v -> installPaolaVoice(installPaolaButton));
