@@ -115,7 +115,7 @@ public class PrivacyToolsActivity extends Activity {
                     String address = to.getText().toString().trim();
                     if (address.isEmpty()) { toast("Inserisci il destinatario"); return; }
                     Intent intent = new Intent(Intent.ACTION_SENDTO);
-                    intent.setData(Uri.parse("mailto:" + Uri.encode(address)));
+                    intent.setData(Uri.parse("mailto:" + address));
                     intent.putExtra(Intent.EXTRA_SUBJECT, subject.getText().toString());
                     intent.putExtra(Intent.EXTRA_TEXT, body.getText().toString());
                     try { startActivity(Intent.createChooser(intent, "Invia email con")); }
