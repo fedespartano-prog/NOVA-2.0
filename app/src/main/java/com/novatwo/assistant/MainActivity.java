@@ -984,14 +984,12 @@ public class MainActivity extends FragmentActivity {
         AIProvider active = aiManager.getProvider();
         // Ogni invio richiede una conferma esplicita: NOVA non può verificare
         // il piano di fatturazione del provider né garantire che l'API sia gratuita.
-        boolean requiresPerRequestConsent = true;
         new AlertDialog.Builder(this)
                 .setTitle("Confermi l'invio a " + active.getProviderName() + "?")
                 .setMessage("La richiesta e il contesto della conversazione verranno inviati a " + active.getProviderName() + ". "
-                        + (requiresPerRequestConsent
-                        ? "ATTENZIONE: questo servizio API può addebitare i token o il consumo al tuo account, in base al piano e al credito disponibili. Questa singola richiesta partirà solo dopo la tua conferma. NOVA ti chiederà conferma ogni volta."
-                        : "L'API Groq può essere soggetta a limiti o costi in base al tuo account e al piano. NOVA non può verificare se il tuo account sia gratuito. Controlla le condizioni nella Console Groq: la conferma autorizza questo invio, ma non garantisce l'assenza di addebiti.")
-                        + " NOVA non passa automaticamente ad altri provider."
+                        + "L'API può applicare limiti o costi in base al tuo account e al piano. NOVA non può verificare se il tuo account sia gratuito. "
+                        + "Controlla le condizioni del provider prima di procedere: la conferma autorizza soltanto questa richiesta e non garantisce l'assenza di addebiti. "
+                        + "NOVA non passa automaticamente ad altri provider."
                         + (NetworkConnectionManager.isUsingMobileData(this)
                         ? "\n\nATTENZIONE: stai usando i dati mobili; questa richiesta consumerà traffico dati."
                         : ""))
