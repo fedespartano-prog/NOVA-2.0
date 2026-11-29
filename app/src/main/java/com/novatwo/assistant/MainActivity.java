@@ -1154,7 +1154,7 @@ public class MainActivity extends FragmentActivity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     String diagnostic = error == null || error.trim().isEmpty()
-                            ? "Google non ha restituito dettagli sull'errore."
+                            ? "Il provider non ha restituito dettagli sull'errore."
                             : error.trim();
                     addChatLine("assistant", "Richiesta a " + activeProviderName() + " non riuscita.\n" + diagnostic);
                     status.setText("ERRORE PROVIDER · DETTAGLIO DISPONIBILE");
