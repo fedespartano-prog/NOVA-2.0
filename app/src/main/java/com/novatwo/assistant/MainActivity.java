@@ -126,7 +126,7 @@ public class MainActivity extends FragmentActivity {
         memory = new ConversationMemory(this);
         paolaVoice = new PaolaVoiceBridge(getApplicationContext());
         continuousVoiceMode = getSharedPreferences("nova_voice", MODE_PRIVATE)
-                .getBoolean("continuous", false);
+                .getBoolean("continuous", true);
 
         createInterface();
         loadAIConfiguration();
