@@ -23,7 +23,7 @@ public class GeminiProvider implements AIProvider {
     private final String displayName;
 
     public GeminiProvider(String apiKey) {
-        this(apiKey, "gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite");
+        this(apiKey, "gemini-3.1-flash-lite", "Gemini");
     }
 
     public GeminiProvider(String apiKey, String modelId, String displayName) {
@@ -39,6 +39,11 @@ public class GeminiProvider implements AIProvider {
     @Override
     public String getProviderName() {
         return displayName;
+    }
+
+    @Override
+    public String getProviderId() {
+        return "GEMINI";
     }
 
     @Override
