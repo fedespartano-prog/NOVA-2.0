@@ -38,10 +38,13 @@ class PaolaVoiceEngine(private val context: Context) {
     @Volatile private var phonemizerReady = false
 
     fun isInstalled(): Boolean {
-        return modelDirectory.listFiles()?.any { it.extension == "onnx" } == true &&
-            File(modelDirectory, "tokens.txt").isFile &&
-            File(modelDirectory, "espeak-ng-data").isDirectory &&
-            File(modelDirectory, "espeak-ng-data/it_dict").isFile
+        val model = modelDirectory.listFiles()?.firstOrNull {
+            it.isFile && it.extension == "onnx" && it.length() > 1024L
+        }
+        val tokens = File(modelDirectory, "tokens.txt")
+        // Current Piper phonemizer bundles its own eSpeak data; sherpa-onnx
+        // receives phonemeCodepoints, so the model's legacy dataDir is optional.
+        return model != null && tokens.isFile && tokens.length() > 0L
     }
 
     fun install(onProgress: (Int) -> Unit, onComplete: (Boolean, String) -> Unit) {
@@ -49,6 +52,7 @@ class PaolaVoiceEngine(private val context: Context) {
             var connection: HttpURLConnection? = null
             val archive = File(context.cacheDir, "paola-voice.tar.bz2")
             try {
+                modelDirectory.deleteRecursively()
                 modelDirectory.mkdirs()
                 connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
