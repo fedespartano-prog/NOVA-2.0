@@ -1068,8 +1068,12 @@ public class MainActivity extends FragmentActivity {
             return;
         }
         if (aiManager == null || !aiManager.isProviderAvailable()) {
-            status.setText("CONFIGURA UNA CHIAVE API NELLE IMPOSTAZIONI");
+            String detail = "Nessun provider AI attivo. Apri le impostazioni, inserisci la chiave API del provider scelto e premi SALVA CONFIGURAZIONE.";
+            status.setText("AI NON CONFIGURATA");
+            addChatLine("assistant", detail);
+            Toast.makeText(this, detail, Toast.LENGTH_LONG).show();
             setControlsEnabled(true);
+            if (continuousVoiceMode) resumeVoiceSession();
             return;
         }
         AIProvider active = aiManager.getProvider();
@@ -1121,6 +1125,7 @@ public class MainActivity extends FragmentActivity {
         if (networkDecision != NetworkRequestGuard.Decision.ALLOWED) {
             String reason = NetworkRequestGuard.getMessage(networkDecision);
             status.setText(reason.toUpperCase(Locale.ROOT));
+            addChatLine("assistant", "Non ho inviato il messaggio all'AI. " + reason);
             Toast.makeText(this, reason, Toast.LENGTH_LONG).show();
             setControlsEnabled(true);
             if (continuousVoiceMode) resumeVoiceSession();
@@ -1136,11 +1141,20 @@ public class MainActivity extends FragmentActivity {
             @Override public void onSuccess(String response) {
                 runOnUiThread(() -> {
                     requestInProgress = false;
-                    addChatLine("assistant", response);
-                    memory.saveMessage("assistant", response);
-                    status.setText("RISPOSTA PRONTA");
-                    speak(response);
+                    String answer = response == null ? "" : response.trim();
+                    if (answer.isEmpty()) {
+                        String detail = "Il provider ha completato la richiesta ma non ha restituito testo leggibile.";
+                        addChatLine("assistant", detail);
+                        status.setText("RISPOSTA VUOTA");
+                        Toast.makeText(MainActivity.this, detail, Toast.LENGTH_LONG).show();
+                    } else {
+                        addChatLine("assistant", answer);
+                        memory.saveMessage("assistant", answer);
+                        status.setText("RISPOSTA PRONTA");
+                        speak(answer);
+                    }
                     setControlsEnabled(true);
+                    if (continuousVoiceMode && !recognitionActive) resumeVoiceSession();
                 });
             }
             @Override public void onError(String error) {
