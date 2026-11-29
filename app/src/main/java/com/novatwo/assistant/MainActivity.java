@@ -834,8 +834,7 @@ public class MainActivity extends FragmentActivity {
         IntentFilter filter = new IntentFilter();
         filter.addAction(com.novatwo.assistant.voice.NovaVoiceService.ACTION_TRANSCRIPT);
         filter.addAction(com.novatwo.assistant.voice.NovaVoiceService.ACTION_USER_SPEECH);
-        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(voiceReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(voiceReceiver, filter);
+        ContextCompat.registerReceiver(this, voiceReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         voiceReceiverRegistered = true;
     }
 
