@@ -194,14 +194,16 @@ class PaolaVoiceEngine(private val context: Context) {
                     phonemeCodepoints = phonemeCodepoints
                 )
                 engine.generateWithConfigAndCallback("", config) { samples ->
-                    if (stopRequested.get()) {
-                        0
-                    } else {
+                    var offset = 0
+                    while (offset < samples.size && !stopRequested.get()) {
                         val written = track.write(
-                            samples, 0, samples.size, AudioTrack.WRITE_BLOCKING
+                            samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING
                         )
-                        if (written < 0) 0 else 1
+                        if (written < 0) return@generateWithConfigAndCallback 0
+                        if (written == 0) continue
+                        offset += written
                     }
+                    if (stopRequested.get()) 0 else 1
                 }
                 try { track.pause() } catch (_: Exception) {}
                 try { track.flush() } catch (_: Exception) {}
@@ -243,9 +245,9 @@ class PaolaVoiceEngine(private val context: Context) {
             val config = getOfflineTtsConfig(
                 modelDir = modelDirectory.absolutePath,
                 modelName = modelFile.name,
-                dataDir = File(modelDirectory, "espeak-ng-data").absolutePath,
                 numThreads = 1
             )
+            config.maxNumSentences = 8
             return OfflineTts(assetManager = null, config = config).also { tts = it }
         }
     }
