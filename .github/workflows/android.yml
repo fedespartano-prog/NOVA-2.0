@@ -42,7 +42,6 @@ jobs:
           curl -L --fail --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2 -o /tmp/sherpa-android.tar.bz2
           tar -xjf /tmp/sherpa-android.tar.bz2 -C /tmp/sherpa-android
           find /tmp/sherpa-android -type f -path '*/arm64-v8a/*.so' -exec cp {} app/src/main/jniLibs/arm64-v8a/ \;
-          find /tmp/sherpa-android -type f -path '*/x86_64/*.so' -exec cp {} app/src/main/jniLibs/x86_64/ \;
           test -n "$(find app/src/main/jniLibs/arm64-v8a -name '*.so' -print -quit)"
           ls -lh app/src/main/jniLibs/arm64-v8a
 
