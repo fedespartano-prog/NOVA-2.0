@@ -114,7 +114,6 @@ public class MainActivity extends FragmentActivity {
     private OrbView orbView;
     private static final int MEDIA_PICK_REQUEST = 7110;
     private boolean biometricUnlocked = false;
-    private final java.util.Set<String> sessionApprovedProviders = new java.util.HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -385,21 +384,9 @@ public class MainActivity extends FragmentActivity {
         settingsPanel.addView(saveButton, fullButtonParams());
         saveButton.setOnClickListener(v -> saveAIConfiguration());
 
-        Button resetProviderConsentButton = new Button(this);
-        resetProviderConsentButton.setText("GESTISCI AUTORIZZAZIONI AI");
-        styleButton(resetProviderConsentButton, false);
-        settingsPanel.addView(resetProviderConsentButton, fullButtonParams());
-        resetProviderConsentButton.setOnClickListener(v -> {
-            new AlertDialog.Builder(this)
-                    .setTitle("Autorizzazioni dei servizi AI")
-                    .setMessage("Le autorizzazioni ricordate permettono a NOVA di inviare i normali messaggi al provider selezionato senza chiedere conferma ogni volta. Vuoi revocare tutte le autorizzazioni?")
-                    .setNegativeButton("MANTIENI", null)
-                    .setPositiveButton("REVOCA TUTTE", (d, w) -> {
-                        getSharedPreferences("nova_provider_consent", MODE_PRIVATE).edit().clear().apply();
-                        sessionApprovedProviders.clear();
-                        Toast.makeText(this, "Autorizzazioni AI revocate.", Toast.LENGTH_SHORT).show();
-                    }).show();
-        });
+        TextView consentInfo = label("SICUREZZA INVII: ogni richiesta AI richiede una conferma separata. NOVA non memorizza autorizzazioni permanenti e non invia richieste in automatico.", 10, MUTED, false);
+        consentInfo.setPadding(0, dp(8), 0, dp(4));
+        settingsPanel.addView(consentInfo, matchWidth());
 
         Button deleteKeysButton = new Button(this);
         deleteKeysButton.setText("ELIMINA TUTTE LE CHIAVI");
