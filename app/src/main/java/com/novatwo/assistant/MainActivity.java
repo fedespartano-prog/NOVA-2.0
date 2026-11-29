@@ -113,6 +113,12 @@ public class MainActivity extends FragmentActivity {
     private OrbView orbView;
     private static final int MEDIA_PICK_REQUEST = 7110;
     private boolean biometricUnlocked = false;
+    private boolean anonymousConversation = false;
+    private boolean anonymousNeedsBiometric = false;
+    private boolean anonymousAuthInProgress = false;
+    private org.json.JSONArray anonymousMessages = new org.json.JSONArray();
+    private TextView chatModeTag;
+    private Button anonymousModeButton;
     private final java.util.Set<String> sessionApprovedProviders = new java.util.HashSet<>();
 
     @Override
@@ -233,7 +239,16 @@ public class MainActivity extends FragmentActivity {
         chatTitle.setLetterSpacing(0.13f);
         chatHeader.addView(chatTitle, new LinearLayout.LayoutParams(0, dp(24), 1));
         TextView localTag = label("MEMORIA LOCALE", 9, GREEN, true);
+        chatModeTag = localTag;
         chatHeader.addView(localTag);
+        anonymousModeButton = new Button(this);
+        anonymousModeButton.setText("●");
+        anonymousModeButton.setAllCaps(false);
+        anonymousModeButton.setTextSize(12);
+        anonymousModeButton.setTextColor(Color.rgb(150, 165, 180));
+        anonymousModeButton.setContentDescription("Attiva conversazione anonima non salvata");
+        chatHeader.addView(anonymousModeButton, new LinearLayout.LayoutParams(dp(54), dp(34)));
+        anonymousModeButton.setOnClickListener(v -> toggleAnonymousConversation());
         chatCard.addView(chatHeader);
 
         chatHistory = new LinearLayout(this);
@@ -716,6 +731,87 @@ public class MainActivity extends FragmentActivity {
                 }).show();
     }
 
+    private void saveConversationMessage(String role, String content) {
+        if (!anonymousConversation) memory.saveMessage(role, content);
+    }
+
+    private void toggleAnonymousConversation() {
+        if (!anonymousConversation) {
+            int capability = BiometricManager.from(this).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG);
+            if (capability != BiometricManager.BIOMETRIC_SUCCESS) {
+                Toast.makeText(this, "La conversazione anonima richiede un'impronta o una biometria forte configurata sul telefono.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            anonymousConversation = true;
+            anonymousNeedsBiometric = false;
+            anonymousMessages = new JSONArray();
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            chatHistory.removeAllViews();
+            addChatLine("assistant", "Conversazione anonima attiva. I messaggi restano solo in memoria temporanea e non vengono salvati nella cronologia.");
+            if (chatModeTag != null) chatModeTag.setText("ANONIMA · NON SALVATA");
+            if (anonymousModeButton != null) {
+                anonymousModeButton.setText("● ON");
+                anonymousModeButton.setTextColor(Color.rgb(0, 220, 180));
+                anonymousModeButton.setContentDescription("Chiudi conversazione anonima");
+            }
+        } else {
+            closeAnonymousConversation();
+        }
+    }
+
+    private void closeAnonymousConversation() {
+        anonymousConversation = false;
+        anonymousNeedsBiometric = false;
+        anonymousAuthInProgress = false;
+        anonymousMessages = new JSONArray();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (mainRoot != null) mainRoot.setVisibility(View.VISIBLE);
+        if (chatModeTag != null) chatModeTag.setText("MEMORIA LOCALE");
+        if (anonymousModeButton != null) {
+            anonymousModeButton.setText("●");
+            anonymousModeButton.setTextColor(Color.rgb(150, 165, 180));
+            anonymousModeButton.setContentDescription("Attiva conversazione anonima non salvata");
+        }
+        restoreConversation();
+    }
+
+    private void authenticateAnonymousSession() {
+        if (!anonymousConversation || !anonymousNeedsBiometric || anonymousAuthInProgress) return;
+        anonymousAuthInProgress = true;
+        BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        anonymousAuthInProgress = false;
+                        anonymousNeedsBiometric = false;
+                        if (mainRoot != null) mainRoot.setVisibility(View.VISIBLE);
+                        status.setText("CONVERSAZIONE ANONIMA · ACCESSO AUTORIZZATO");
+                        startVoiceAfterUnlock();
+                    }
+                    @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        anonymousAuthInProgress = false;
+                        closeAnonymousConversation();
+                        Toast.makeText(MainActivity.this, "Sessione anonima chiusa: autenticazione non completata.", Toast.LENGTH_LONG).show();
+                    }
+                    @Override public void onAuthenticationFailed() {
+                        Toast.makeText(MainActivity.this, "Impronta non riconosciuta. Riprova.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Riapri conversazione anonima")
+                .setSubtitle("Autenticati per continuare la sessione non salvata")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButtonText("Chiudi sessione")
+                .build();
+        prompt.authenticate(info);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (anonymousConversation && anonymousNeedsBiometric) authenticateAnonymousSession();
+    }
+
     private void confirmClearMemory() {
         new AlertDialog.Builder(this)
                 .setTitle("Cancellare la memoria?")
@@ -762,6 +858,20 @@ public class MainActivity extends FragmentActivity {
         line.setMovementMethod(LinkMovementMethod.getInstance());
         chatHistory.addView(line, matchWidth());
         conversation = line;
+        if (anonymousConversation) {
+            try {
+                JSONObject item = new JSONObject();
+                item.put("role", role);
+                item.put("content", body);
+                item.put("timestamp", System.currentTimeMillis());
+                anonymousMessages.put(item);
+                while (anonymousMessages.length() > 100) {
+                    JSONArray trimmed = new JSONArray();
+                    for (int i = 1; i < anonymousMessages.length(); i++) trimmed.put(anonymousMessages.getJSONObject(i));
+                    anonymousMessages = trimmed;
+                }
+            } catch (Exception ignored) { }
+        }
     }
 
     private void updateContinuousVoiceButton() {
@@ -827,6 +937,12 @@ public class MainActivity extends FragmentActivity {
             @Override public void onReceive(Context context, Intent intent) {
                 if (intent == null) return;
                 String action = intent.getAction();
+                if (Intent.ACTION_SCREEN_OFF.equals(action) && anonymousConversation) {
+                    anonymousNeedsBiometric = true;
+                    if (mainRoot != null) mainRoot.setVisibility(View.GONE);
+                    stopVoiceSession();
+                    return;
+                }
                 if (com.novatwo.assistant.voice.NovaVoiceService.ACTION_USER_SPEECH.equals(action)) {
                     if (orbView != null) orbView.setMode(OrbView.LISTENING);
                     if (textToSpeech != null && textToSpeech.isSpeaking()) textToSpeech.stop();
@@ -856,6 +972,7 @@ public class MainActivity extends FragmentActivity {
         IntentFilter filter = new IntentFilter();
         filter.addAction(com.novatwo.assistant.voice.NovaVoiceService.ACTION_TRANSCRIPT);
         filter.addAction(com.novatwo.assistant.voice.NovaVoiceService.ACTION_USER_SPEECH);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(voiceReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(voiceReceiver, filter);
         voiceReceiverRegistered = true;
@@ -998,7 +1115,7 @@ public class MainActivity extends FragmentActivity {
             setControlsEnabled(true);
         }))) {
             addChatLine("user", message);
-            memory.saveMessage("user", message);
+            saveConversationMessage("user", message);
             messageInput.setText("");
             return;
         }
@@ -1043,7 +1160,7 @@ public class MainActivity extends FragmentActivity {
     }
 
     private String buildConversationPrompt(String currentMessage) {
-        JSONArray history = memory.getMessages();
+        JSONArray history = anonymousConversation ? anonymousMessages : memory.getMessages();
         StringBuilder context = new StringBuilder();
         context.append("Rispondi sempre in italiano, tenendo conto della conversazione recente. ");
         context.append("Non inventare azioni sul telefono che non hai realmente eseguito.\n\n");
@@ -1076,7 +1193,7 @@ public class MainActivity extends FragmentActivity {
         requestInProgress = true;
         setControlsEnabled(false);
         addChatLine("user", message);
-        memory.saveMessage("user", message);
+        saveConversationMessage("user", message);
         status.setText("NOVA STA PENSANDO · " + active.getProviderName().toUpperCase(Locale.ROOT));
         if (orbView != null) orbView.setMode(OrbView.THINKING);
         aiManager.sendMessage(finalPrompt, new AIProvider.ResponseCallback() {
@@ -1084,7 +1201,7 @@ public class MainActivity extends FragmentActivity {
                 runOnUiThread(() -> {
                     requestInProgress = false;
                     addChatLine("assistant", response);
-                    memory.saveMessage("assistant", response);
+                    saveConversationMessage("assistant", response);
                     status.setText("RISPOSTA PRONTA");
                     speak(response);
                     setControlsEnabled(true);
@@ -1444,6 +1561,7 @@ public class MainActivity extends FragmentActivity {
     @Override
     protected void onDestroy() {
         recognitionActive = false;
+        if (anonymousConversation) anonymousMessages = new JSONArray();
         stopBargeInMonitor();
         if (voiceReceiverRegistered && voiceReceiver != null) {
             try { unregisterReceiver(voiceReceiver); } catch (Exception ignored) { }
