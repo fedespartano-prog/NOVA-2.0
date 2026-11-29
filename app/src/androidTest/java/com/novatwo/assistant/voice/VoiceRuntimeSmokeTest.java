@@ -127,6 +127,10 @@ public class VoiceRuntimeSmokeTest {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertNotNull(context.getPackageManager().getActivityInfo(
                 new ComponentName(context, GoogleServicesActivity.class), 0));
+        try (ActivityScenario<GoogleServicesActivity> scenario =
+                     ActivityScenario.launch(GoogleServicesActivity.class)) {
+            scenario.onActivity(activity -> assertNotNull(activity.getWindow()));
+        }
         assertNotNull("Google Identity client should be available on the Google Play emulator",
                 Identity.getAuthorizationClient(context));
     }
