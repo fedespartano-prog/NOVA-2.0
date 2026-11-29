@@ -26,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PaolaVoiceEngine(private val context: Context) {
     companion object {
         const val MODEL_URL =
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-it_IT-paola-medium-int8.tar.bz2"
-        const val DOWNLOAD_BYTES = 21_143_212L
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-it_IT-paola-medium.tar.bz2"
+        const val DOWNLOAD_BYTES = 67_213_000L
         private const val MODEL_DIR = "paola-voice"
     }
 
@@ -141,9 +141,15 @@ class PaolaVoiceEngine(private val context: Context) {
                 val phonemes = piperPhonemizeText(text, engine.lang())
                     ?: throw IllegalStateException("Conversione fonetica non riuscita")
                 val phonemeCodepoints = try {
-                    Array(phonemes.numSentences) { index -> phonemes.getPhonemes(index) }
+                    (0 until phonemes.numSentences)
+                        .map { index -> phonemes.getPhonemes(index) }
+                        .filter { sentence -> sentence.isNotEmpty() }
+                        .toTypedArray()
                 } finally {
                     phonemes.close()
+                }
+                if (phonemeCodepoints.isEmpty()) {
+                    throw IllegalStateException("La voce non ha generato fonemi per il testo")
                 }
 
                 val sampleRate = engine.sampleRate()
